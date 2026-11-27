@@ -37,6 +37,19 @@ Builds and over-the-air updates stay with the developer, who decides when to mak
 
 In Phase 8, check the list against the diff: any change to `package.json` dependencies, the Expo config, `eas.json` or `patches/` means a `New build` line.
 
+## Screenshots
+
+Per [`references/screenshots.md`](../../references/screenshots.md); setup and capture are in "Screenshots" in [`environment.md`](./environment.md).
+
+- **UI paths**: the app's screens, components, navigation, styles and theme files, images and fonts, and the translation file. In a typical Expo app: `app/screens`, `app/components`, `app/navigators`, `app/theme`, `app/i18n`, `assets`, and `App.tsx`. Read the paths from the project's layout, and treat any `*.styles.ts` or `styles.ts` file as UI wherever it is.
+- **Targets**: `ios`, the development build on an iOS simulator, which captures one view:
+  - `ios`, the simulator's phone at its own screen size.
+- **When not to capture**:
+  - the ticket needs a new build (see "Deployment tasks" above): the development build on the simulator can't run its native changes;
+  - the ticket relies on a backend change that isn't on staging yet: the screens would show errors, not the change.
+
+  A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there.
+
 ## Architecture
 
 How `references/architecture.md` applies to a React Native feature.

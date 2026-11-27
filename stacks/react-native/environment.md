@@ -25,8 +25,152 @@ The shims pick the version from the directory each command runs in, so each work
 
 - **Environment variables in tests.** Some projects inline `process.env` values into the code at transform time (a Babel plugin such as `transform-inline-environment-variables`), and Jest caches the transformed files. A test that reads one then depends on the shell it ran from — the developer's `.env`, loaded by direnv, for example. CI runs without a `.env`, so a test must set any variable it relies on itself; one that passes only with the local `.env` is a bug to fix, not to work around.
 - **Shared caches.** Never run cache-reset commands (`just reset-caches`, `expo start --clear`, deleting `$TMPDIR/metro-*` or `$TMPDIR/haste-map-*`) — other sessions and workers may be using them.
-- **Nothing that builds or publishes.** No `expo start`, `expo run:*`, `expo prebuild`, `eas build`, `eas update` or `eas submit`, and no project recipes that wrap them. Builds and updates belong to the developer (see "Deployment tasks" in `stack.md`). `settings/worker.json` denies the EAS commands to workers.
+- **Nothing that builds or publishes.** No `expo start`, `expo run:*`, `expo prebuild`, `eas build`, `eas update` or `eas submit`, and no project recipes that wrap them. Builds and updates belong to the developer (see "Deployment tasks" in `stack.md`). `settings/worker.json` denies the EAS commands to workers. The one exception is screenshots: `rn-capture` starts its own Metro and stops it when it's done (see "Screenshots" below). Never start Metro any other way.
 - **Run from the repo root.** Some test suites shell out with paths relative to the working directory.
+
+## Screenshots
+
+How the `ios` target captures a journey, per [`references/screenshots.md`](../../references/screenshots.md). The journey is a [Maestro](https://maestro.dev) flow, written for the ticket and never committed. It drives the project's **development build** on an iOS simulator kept for screenshots, signed in to staging, with the JavaScript served by a Metro started from the checkout being captured.
+
+`<plugin root>/bin/rn-capture` does the running. `<plugin root>` is this plugin's folder: two levels up from the running skill's base directory, or the one named in a worker's prompt. For one journey, it:
+
+1. takes the simulator's lock, so captures never overlap (it waits up to 15 minutes for another one);
+2. starts Metro from the checkout, on the port it's given;
+3. fixes the status bar at 9:41 with a full battery, and checks the simulator's screen is updating;
+4. opens the development build on that Metro, and waits until the screen stops changing;
+5. runs the flow, and copies its screenshots into the output folder;
+6. then, whatever happened, stops Metro, clears the status bar and releases the lock.
+
+The examples use a fictitious app, `com.example.shop`, and ticket ENG-123.
+
+### Setup
+
+Parts 1 to 4 change only the developer's machine. Part 5 changes the project, so the developer adds it, or approves the agent adding it as its own commit.
+
+**1. Maestro**, which needs Java 17 or newer:
+
+```bash
+brew install openjdk@17
+brew tap mobile-dev-inc/tap
+brew install mobile-dev-inc/tap/maestro
+maestro --version
+```
+
+**2. A simulator for screenshots**, named `Screenshots`, kept apart from the one the developer works in. A capture reopens the app on its own Metro and leaves it disconnected when it stops, which would interrupt the developer's own session. Any current iPhone will do: `xcrun simctl list devicetypes` lists them.
+
+```bash
+xcrun simctl create Screenshots "iPhone 17 Pro"   # prints the new simulator's UDID
+xcrun simctl boot <udid>
+```
+
+Run it **headless**: booted with `simctl`, without the Simulator app. A Simulator window that's open but hidden behind other windows can stop drawing, and its screenshots then show an old frame; `rn-capture` checks for this and fails. If the Simulator app has to be open, keep the window visible. Quitting the Simulator app shuts down its simulators, so boot this one again afterwards.
+
+**3. The development build**, installed on the new simulator. Copy it from a simulator that already has it:
+
+```bash
+xcrun simctl install <udid> "$(xcrun simctl get_app_container <other udid> com.example.shop app)"
+```
+
+Or install it the way the developer usually does (Expo Orbit, or a build from EAS). A capture can't run native changes, so after a new build, install it here too.
+
+**4. Signed in to staging.** Journeys show the staging data for whoever is signed in, so pick an account with the data screens need. Signing in needs the simulator on screen, once:
+
+```bash
+open -a Simulator --args -CurrentDeviceUDID <udid>
+```
+
+Start Metro from the checkout the usual way, open the app, sign in to staging, then stop Metro, quit the Simulator app, and boot the simulator headless again (`xcrun simctl boot <udid>`). The sign-in stays in the app's data.
+
+**5. A switch in the app's entry file** (usually `App.tsx`), off unless a capture turns it on. It hides the development build's warning toasts and its floating tools button, which would otherwise appear in screenshots:
+
+```ts
+import { LogBox } from "react-native"
+
+// Screenshots for pull requests: nothing from the development build over the app.
+if (__DEV__ && process.env.EXPO_PUBLIC_SCREENSHOTS) {
+  LogBox.ignoreAllLogs()
+  require("expo-dev-client").setToolsButtonVisible(false)
+}
+```
+
+`rn-capture` sets `EXPO_PUBLIC_SCREENSHOTS=1` for its Metro only; the developer's own Metro never does, and `__DEV__` keeps it out of release builds.
+
+### Readiness check
+
+The `ios` target is ready when:
+
+1. `maestro --version` prints a version.
+2. A simulator named `Screenshots` exists and is booted. `xcrun simctl list devices` shows it as `Screenshots (<udid>) (Booted)`. When it's there but shut down, booting it (`xcrun simctl boot <udid>`) is part of setting up, not a project change.
+3. The development build is installed on it. The bundle identifier is `ios.bundleIdentifier` in `npx expo config --type public --json`; this should print a path:
+   ```bash
+   xcrun simctl get_app_container <udid> com.example.shop
+   ```
+4. The app's entry file has the `EXPO_PUBLIC_SCREENSHOTS` switch.
+
+Whether it's signed in to staging can't be checked in advance. A journey that lands on a sign-in screen fails at its first step, and its skip line says so.
+
+### Capture
+
+1. **Write the journey** as a Maestro flow in the ticket's folder, never in the repo: `$TMPDIR/<TICKET-ID>/journey.yaml` in interactive mode, `<state dir>/journey.yaml` in auto mode.
+
+   ```yaml
+   # One-off screenshots for ENG-123. Not committed.
+   appId: com.example.shop
+   ---
+   - tapOn: "Orders"                  # go to a known screen first
+   - extendedWaitUntil:
+       visible: "Your orders"
+       timeout: 20000
+   - extendedWaitUntil:
+       notVisible:
+         id: "loading-indicator"
+       timeout: 20000
+   - waitForAnimationToEnd:
+       timeout: 10000
+   - takeScreenshot: 01-orders-ios
+   - tapOn: "Order #1001.*"
+   - tapOn: "Export"
+   - extendedWaitUntil:
+       visible: "Choose a format"
+       timeout: 20000
+   - waitForAnimationToEnd:
+       timeout: 10000
+   - takeScreenshot: 03-export-sheet-ios
+   ```
+
+   - **`appId`** is the bundle identifier.
+   - **Don't launch or stop the app.** `rn-capture` has opened it, and waited for it to settle, before the flow starts.
+   - **Go to a known screen first.** An app can reopen on the screen it was last on, or on whichever tab it starts with, so the first step taps the tab or menu item the journey starts from.
+   - **Wait for each screen before capturing it**: `extendedWaitUntil` something only that screen shows, then wait for any loading indicator to go, then `waitForAnimationToEnd`. Maestro reads the screen's accessibility labels, not its pixels, so a label can be there before it's drawn.
+   - **Match the way Maestro does.** A text selector is a regular expression that must match a whole label: `"Order #1001.*"`, not `"Order #1001"`, when the label goes on. Prefer the project's `testID`s (`id:`) where it has them. To see the labels on screen, run `maestro --udid <udid> hierarchy` while the app is open.
+   - **Close what the journey opens**, such as a sheet or a dialog, before going on, unless the next step is inside it.
+   - **Name each screenshot** `<nn>-<step>-ios`, as `rn-capture` keeps Maestro's names.
+   - **The before run** uses the same flow, minus the steps the base code can't reach (a new screen, or a button the ticket adds). Those steps are recorded as new.
+
+2. **Run it**, outside the sandbox, from anywhere:
+
+   ```bash
+   <plugin root>/bin/rn-capture <checkout> <port> <simulator UDID> $TMPDIR/ENG-123/journey.yaml <media>/before
+   ```
+
+   - **`<checkout>`**: the repo checkout at the code to capture. Metro serves whatever is checked out there, and reads its `.env`, so the app talks to staging.
+   - **`<port>`**: in interactive mode, 8090, or the next free port, since the developer's own Metro usually has 8081. A worker uses the port in its prompt.
+   - **`<media>/before`** or **`<media>/after`**: the images land there with their flow names (`01-orders-ios.png`), next to `rn-capture`'s logs (`metro.log`, `maestro.log`, and Maestro's own output under `maestro/`). Only the images are linked from the PR.
+
+   A run takes about a minute, most of it Metro starting and the app settling.
+
+**Failures.** `rn-capture` prints one line saying what went wrong, and exits with a code that says which part failed:
+
+| Exit | Cause | Skip line reason |
+| --- | --- | --- |
+| 64, 65, 66 | a wrong argument, or a flow without `appId:`, or an app config without a slug | fix the command, and run it again |
+| 69 | the simulator isn't booted, or the port is in use | `simulator Screenshots isn't booted`, or try the next port |
+| 70 | Metro didn't start (see `metro.log`) | `Metro didn't start: <first error in metro.log>` |
+| 71 | the simulator's screen isn't updating | `the simulator's screen isn't updating` |
+| 75 | another capture held the simulator for 15 minutes | `simulator busy` |
+| anything else | the flow failed (see `maestro.log`) | `step <n> (<step>) not found` |
+
+When the flow fails, read `maestro.log` and the failure screenshot under `maestro/`. Fix the journey, not the app, and run it again, once. If it still fails, the target gets a skip line naming the step; a sign-in screen in the failure screenshot means `not signed in to staging`.
 
 ## Worker mode (auto mode)
 
