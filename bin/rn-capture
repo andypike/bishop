@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Captures React Native screenshots for one journey: takes the simulator's
+# lock, starts Metro from the worktree on the given port, fixes the status
+# bar, checks the simulator's screen is updating, launches the development
+# build on this Metro and waits for its screen to settle, runs the Maestro
+# flow, copies its screenshots into <out dir>, then stops Metro and releases
+# the lock, even when something fails.
+#
+# The flow starts with the app already open on its start screen: it doesn't
+# launch or stop the app itself. Its `appId:` line names the app.
+#
+# Usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir>
+# See "Screenshots" in stacks/react-native/environment.md.
+set -uo pipefail
+
+if [ $# -ne 5 ]; then
+  echo "usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir>" >&2
+  exit 64
+fi
+
+worktree=$1
+port=$2
+udid=$3
+flow=$4
+out=$5
+
+lock_wait=${RN_CAPTURE_LOCK_WAIT:-900}      # seconds to wait for another capture to finish
+metro_wait=${RN_CAPTURE_METRO_WAIT:-180}    # seconds to wait for Metro to start
+settle_wait=${RN_CAPTURE_SETTLE_WAIT:-120}  # seconds to wait for the launched app's screen to settle
+
+lock_dir="$HOME/.bishop/locks/simulator-$udid"
+metro_pid=""
+have_lock=""
+
+log() { echo "rn-capture: $*" >&2; }
+
+kill_tree() {
+  local pid=$1 child
+  for child in $(pgrep -P "$pid" 2>/dev/null); do
+    kill_tree "$child"
+  done
+  kill "$pid" 2>/dev/null
+}
+
+cleanup() {
+  if [ -n "$metro_pid" ]; then
+    kill_tree "$metro_pid"
+    wait "$metro_pid" 2>/dev/null
+  fi
+  if [ -n "$have_lock" ]; then
+    xcrun simctl status_bar "$udid" clear >/dev/null 2>&1
+    rm -rf "$lock_dir"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+[ -d "$worktree" ] || { log "no worktree at $worktree"; exit 66; }
+[ -f "$flow" ] || { log "no flow at $flow"; exit 66; }
+app_id=$(sed -n 's/^appId:[[:space:]]*//p' "$flow" | head -1 | tr -d "\"' ")
+[ -n "$app_id" ] || { log "the flow has no appId: line"; exit 65; }
+mkdir -p "$out" "$HOME/.bishop/locks"
+flow=$(cd "$(dirname "$flow")" && pwd)/$(basename "$flow")
+out=$(cd "$out" && pwd)
+
+# The development build's link scheme: exp+<slug>.
+slug=$(cd "$worktree" && npx expo config --type public --json 2>/dev/null | sed -n 's/.*"slug": *"\([^"]*\)".*/\1/p' | head -1)
+[ -n "$slug" ] || { log "couldn't read the app's slug with 'npx expo config'"; exit 65; }
+
+# The md5 of a fresh screenshot of the simulator.
+frame() {
+  xcrun simctl io "$udid" screenshot "$out/.frame.png" >/dev/null 2>&1 && md5 -q "$out/.frame.png"
+}
+
+# 1. The simulator's lock. A lock whose owner has exited is taken over.
+waited=0
+until mkdir "$lock_dir" 2>/dev/null; do
+  owner=$(cat "$lock_dir/pid" 2>/dev/null)
+  if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+    log "taking over a stale lock from $owner"
+    rm -rf "$lock_dir"
+    continue
+  fi
+  if [ "$waited" -ge "$lock_wait" ]; then
+    log "simulator $udid still locked by ${owner:-another capture} after ${lock_wait}s"
+    exit 75
+  fi
+  sleep 5
+  waited=$((waited + 5))
+done
+echo $$ > "$lock_dir/pid"
+have_lock=1
+
+# 2. The simulator is booted.
+if ! xcrun simctl list devices booted | grep -q "$udid"; then
+  log "simulator $udid isn't booted"
+  exit 69
+fi
+
+# 3. Metro, from the worktree, on this worker's port.
+if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+  log "port $port is already in use"
+  exit 69
+fi
+(cd "$worktree" && exec env CI=1 EXPO_PUBLIC_SCREENSHOTS=1 npx expo start --port "$port") > "$out/metro.log" 2>&1 &
+metro_pid=$!
+
+waited=0
+until curl -s -m 2 "http://localhost:$port/status" | grep -q "packager-status:running"; do
+  if ! kill -0 "$metro_pid" 2>/dev/null; then
+    log "Metro exited; see $out/metro.log"
+    exit 70
+  fi
+  if [ "$waited" -ge "$metro_wait" ]; then
+    log "Metro didn't start within ${metro_wait}s; see $out/metro.log"
+    exit 70
+  fi
+  sleep 2
+  waited=$((waited + 2))
+done
+
+# 4. The screen is updating. A simulator whose window is open but hidden can
+#    stop drawing, and screenshots then show an old frame: change the status
+#    bar's clock and check the screenshot changes with it.
+xcrun simctl status_bar "$udid" override --time 9:40 >/dev/null 2>&1
+sleep 1
+before=$(frame)
+xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 >/dev/null 2>&1
+sleep 1
+if [ "$before" = "$(frame)" ]; then
+  log "the simulator's screen isn't updating: keep its Simulator window visible, or quit the Simulator app and boot it headless (xcrun simctl boot $udid)"
+  exit 71
+fi
+
+# 5. Launch the development build on this Metro, and wait until its screen
+#    stops changing (three identical screenshots in a row): the accessibility
+#    tree is ready long before the splash screen has gone.
+xcrun simctl terminate "$udid" "$app_id" >/dev/null 2>&1
+xcrun simctl openurl "$udid" "exp+$slug://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$port"
+waited=0
+same=0
+last=""
+while [ "$same" -lt 2 ]; do
+  if [ "$waited" -ge "$settle_wait" ]; then
+    log "the app's screen was still changing after ${settle_wait}s; carrying on"
+    break
+  fi
+  sleep 2
+  waited=$((waited + 2))
+  now=$(frame)
+  if [ -n "$now" ] && [ "$now" = "$last" ]; then same=$((same + 1)); else same=0; fi
+  last=$now
+done
+rm -f "$out/.frame.png"
+
+# 6. The journey.
+maestro --udid "$udid" test --test-output-dir "$out/maestro" \
+  -e METRO_URL="http%3A%2F%2Flocalhost%3A$port" "$flow" > "$out/maestro.log" 2>&1
+status=$?
+
+# 7. The screenshots, flat in <out dir>. Failure screenshots stay under maestro/.
+find "$out/maestro" -path "*/takeScreenshot/*" -name "*.png" -exec cp {} "$out/" \;
+ls "$out"/*.png 2>/dev/null | sed 's|.*/||'
+
+if [ "$status" -ne 0 ]; then
+  log "the flow failed; see $out/maestro.log and the screenshots under $out/maestro"
+fi
+exit "$status"
