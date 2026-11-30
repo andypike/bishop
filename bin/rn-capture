@@ -9,12 +9,16 @@
 # The flow starts with the app already open on its start screen: it doesn't
 # launch or stop the app itself. Its `appId:` line names the app.
 #
-# Usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir>
+# With an env file, and no .env in the worktree, the file is copied in as
+# .env for Metro to read, and removed afterwards: a worker's worktree has no
+# .env, and its tests mustn't come to depend on one.
+#
+# Usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir> [<env file>]
 # See "Screenshots" in stacks/react-native/environment.md.
 set -uo pipefail
 
-if [ $# -ne 5 ]; then
-  echo "usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir>" >&2
+if [ $# -lt 5 ] || [ $# -gt 6 ]; then
+  echo "usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir> [<env file>]" >&2
   exit 64
 fi
 
@@ -23,6 +27,7 @@ port=$2
 udid=$3
 flow=$4
 out=$5
+env_file=${6:-}
 
 lock_wait=${RN_CAPTURE_LOCK_WAIT:-900}      # seconds to wait for another capture to finish
 metro_wait=${RN_CAPTURE_METRO_WAIT:-180}    # seconds to wait for Metro to start
@@ -31,6 +36,7 @@ settle_wait=${RN_CAPTURE_SETTLE_WAIT:-120}  # seconds to wait for the launched a
 lock_dir="$HOME/.bishop/locks/simulator-$udid"
 metro_pid=""
 have_lock=""
+copied_env=""
 
 log() { echo "rn-capture: $*" >&2; }
 
@@ -43,6 +49,7 @@ kill_tree() {
 }
 
 cleanup() {
+  [ -n "$copied_env" ] && rm -f "$copied_env"
   if [ -n "$metro_pid" ]; then
     kill_tree "$metro_pid"
     wait "$metro_pid" 2>/dev/null
@@ -57,6 +64,7 @@ trap 'exit 130' INT TERM
 
 [ -d "$worktree" ] || { log "no worktree at $worktree"; exit 66; }
 [ -f "$flow" ] || { log "no flow at $flow"; exit 66; }
+[ -z "$env_file" ] || [ -f "$env_file" ] || { log "no env file at $env_file"; exit 66; }
 app_id=$(sed -n 's/^appId:[[:space:]]*//p' "$flow" | head -1 | tr -d "\"' ")
 [ -n "$app_id" ] || { log "the flow has no appId: line"; exit 65; }
 mkdir -p "$out" "$HOME/.bishop/locks"
@@ -64,8 +72,13 @@ flow=$(cd "$(dirname "$flow")" && pwd)/$(basename "$flow")
 out=$(cd "$out" && pwd)
 
 # The development build's link scheme: exp+<slug>.
-slug=$(cd "$worktree" && npx expo config --type public --json 2>/dev/null | sed -n 's/.*"slug": *"\([^"]*\)".*/\1/p' | head -1)
-[ -n "$slug" ] || { log "couldn't read the app's slug with 'npx expo config'"; exit 65; }
+config=$(cd "$worktree" && npx expo config --type public --json 2>"$out/config.log")
+slug=$(printf '%s' "$config" | sed -n 's/.*"slug": *"\([^"]*\)".*/\1/p' | head -1)
+if [ -z "$slug" ]; then
+  log "couldn't read the app's slug with 'npx expo config': $(grep -m1 -i 'error' "$out/config.log" || head -1 "$out/config.log")"
+  exit 65
+fi
+rm -f "$out/config.log"
 
 # The md5 of a fresh screenshot of the simulator.
 frame() {
@@ -101,6 +114,9 @@ fi
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
   log "port $port is already in use"
   exit 69
+fi
+if [ -n "$env_file" ] && [ ! -e "$worktree/.env" ]; then
+  cp "$env_file" "$worktree/.env" && copied_env="$worktree/.env"
 fi
 (cd "$worktree" && exec env CI=1 EXPO_PUBLIC_SCREENSHOTS=1 npx expo start --port "$port") > "$out/metro.log" 2>&1 &
 metro_pid=$!

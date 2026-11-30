@@ -19,6 +19,15 @@ mise use -g node@24                                          # default where the
 echo 'export PATH="$HOME/.local/share/mise/shims:$PATH"' >> ~/.zshenv   # shims for every shell
 ```
 
+If a shell file also runs `mise activate` (usually `~/.zshrc`), it takes the shims off `PATH` again, and its prompt hook never runs in a non-interactive shell, so Node is missing there. Activate with shims in non-interactive shells instead:
+
+```bash
+# ~/.zshrc, in place of: eval "$(mise activate zsh)"
+if [[ -o interactive ]]; then eval "$(mise activate zsh)"; else eval "$(mise activate zsh --shims)"; fi
+```
+
+Check from Claude Code: `command -v node npx` should print two paths.
+
 The shims pick the version from the directory each command runs in, so each worker gets its own worktree's version. Yarn and pnpm come from corepack: run `corepack enable` and `mise reshim` once per Node version. Don't run nvm alongside: whichever puts its Node first on `PATH` wins.
 
 ## Gotchas
@@ -32,7 +41,7 @@ The shims pick the version from the directory each command runs in, so each work
 
 How the `ios` target captures a journey, per [`references/screenshots.md`](../../references/screenshots.md). The journey is a [Maestro](https://maestro.dev) flow, written for the ticket and never committed. It drives the project's **development build** on an iOS simulator kept for screenshots, signed in to staging, with the JavaScript served by a Metro started from the checkout being captured.
 
-`<plugin root>/bin/rn-capture` does the running. `<plugin root>` is this plugin's folder: two levels up from the running skill's base directory, or the one named in a worker's prompt. For one journey, it:
+`rn-capture`, in this plugin's `bin/`, does the running. It's on the Bash tool's `PATH` while the plugin is enabled, so run it by name; workers' settings allow it, outside the sandbox, only by that name. For one journey, it:
 
 1. takes the simulator's lock, so captures never overlap (it waits up to 15 minutes for another one);
 2. starts Metro from the checkout, on the port it's given;
@@ -150,11 +159,12 @@ Whether it's signed in to staging can't be checked in advance. A journey that la
 2. **Run it**, outside the sandbox, from anywhere:
 
    ```bash
-   <plugin root>/bin/rn-capture <checkout> <port> <simulator UDID> $TMPDIR/ENG-123/journey.yaml <media>/before
+   rn-capture <checkout> <port> <simulator UDID> $TMPDIR/ENG-123/journey.yaml <media>/before [<env file>]
    ```
 
    - **`<checkout>`**: the repo checkout at the code to capture. Metro serves whatever is checked out there, and reads its `.env`, so the app talks to staging.
    - **`<port>`**: in interactive mode, 8090, or the next free port, since the developer's own Metro usually has 8081. A worker uses the port in its prompt.
+   - **`<env file>`**, only when the checkout has no `.env` of its own (a worker's worktree): `rn-capture` copies it in as `.env` for Metro, and deletes it when the capture ends.
    - **`<media>/before`** or **`<media>/after`**: the images land there with their flow names (`01-orders-ios.png`), next to `rn-capture`'s logs (`metro.log`, `maestro.log`, and Maestro's own output under `maestro/`). Only the images are linked from the PR.
 
    A run takes about a minute, most of it Metro starting and the app settling.
@@ -187,6 +197,7 @@ Several workers run at once, each in its own git worktree. Nothing is shared at 
 3. **Commands** — the test, lint, typecheck and format commands, per "Detect the setup", and the paths each covers.
 4. **Job count** — the number of CPU cores (`sysctl -n hw.ncpu` on macOS, `nproc` on Linux) divided by the maximum active workers, capped at 8, no less than 2. Used for both `--maxWorkers` and Stryker's `--concurrency`.
 5. **Gitignored files** — list them in the main checkout with `git ls-files --others --ignored --exclude-standard`, skipping `node_modules`, build output (`ios/`, `android/`, `.expo/`, `dist/`, `build/`), caches and editor folders. Leave out `.env` files too: tests mustn't depend on them (see Gotchas). Copy whatever configuration is left — often nothing.
+6. **Screenshots** — only when the `ios` target is ready and isn't opted out (see "Screenshots" above). Record the `Screenshots` simulator's UDID, and the env file Metro needs to reach staging: usually the main checkout's `.env`. Workers pass it to `rn-capture` rather than having it copied into their worktrees.
 
 ### Preflight checks
 
@@ -195,6 +206,7 @@ Run as part of the orchestrator's preflight (`references/preflight.md`), after t
 - **Node** — `node -v` from the main checkout's root, and from the scratch worktree below, both match the project's `.nvmrc` major version. ❌ otherwise: the machine isn't switching Node per directory; point the developer at [Node versions](#node-versions).
 - **Install** — a frozen install succeeds in a scratch worktree of the epic branch (create it with `git worktree add`, run the install command, run the test suite once from the scratch worktree's root, then remove it — the test run may ask the developer's permission, which is fine at preflight). ❌ with the error if either fails: every claim would fail the same way. Report how long the install and the suite took; that's the per-ticket overhead.
 - **Gitignored files** — list the files to copy into each new worktree, per item 5 above. Show the list so the developer can spot anything missing or anything that shouldn't be copied.
+- **Screenshots** — the readiness check in "Screenshots" above, unless `ios` is opted out for this repo. If it isn't ready, ⚠️ only, with the setup steps that are missing: "set it up, or opt out". Workers then skip it.
 
 **Smoke test command**, for preflight's headless smoke test: `node -v && npx jest --version`, from the main checkout. If it fails, check whether the worker's sandbox can run Node.
 
@@ -205,7 +217,8 @@ What preflight records for this stack in `project.md`:
 - the package manager, its install command, and the Node major version;
 - the test, lint, typecheck and format commands;
 - the job count;
-- the files to copy into each worktree.
+- the files to copy into each worktree;
+- screenshots: `ios` ready, not ready (and why), or opted out. When it's ready, also the simulator's UDID and the env file.
 
 ### At claim
 
@@ -213,6 +226,11 @@ Once the orchestrator has created a ticket's worktree (or the epic review's):
 
 1. Copy in the files listed in `project.md`.
 2. Run the recorded install command for the worktree, alone, from the orchestrator's session (it needs the network, which workers' sandboxes don't allow). If it fails, don't start the worker: report it, and leave the ticket claimed so the next tick retries.
+3. If `ios` screenshots are ready:
+   - give the worker a **Metro port**: the lowest from 8091 up that no other active worker's `worker.md` records, and record it in this worker's `worker.md` (8090 is left for the developer's own captures);
+   - check the simulator is booted, and `xcrun simctl boot <udid>` it if it isn't. If it won't boot, leave the target out of this worker's prompt; the PR's skip line will say why.
+
+   Workers share the one simulator: `rn-capture`'s lock lets one capture run at a time, and the rest wait.
 
 ### Worker prompt
 
@@ -225,8 +243,20 @@ Environment: run every command on the host, from your worktree, with <package ma
 - Stryker: pass `--concurrency <jobs>`.
 - Commands: test `<test command>`, lint `<lint command>`, typecheck `<typecheck command>`, format `<format command>`.
 
-Never run `expo start`, `expo run`, `expo prebuild`, EAS commands, cache resets, or project recipes that wrap them.
+Never run `expo start`, `expo run`, `expo prebuild`, EAS commands, cache resets, or project recipes that wrap them. Metro runs only inside `rn-capture`.
 ```
+
+When `ios` screenshots are ready, add:
+
+```markdown
+Screenshots: ios, on simulator <udid>, per "Screenshots" in the stack's environment.md. Write the journey to <state dir>/journey.yaml and capture with:
+
+rn-capture <worktree> <port> <udid> <state dir>/journey.yaml <state dir>/media/<before|after> <env file>
+
+Run it by name, as one command with nothing chained to it: only that form is allowed outside the sandbox.
+```
+
+Otherwise add `Screenshots: ios skipped: <reason from project.md>`.
 
 ### Using it (worker)
 
@@ -236,4 +266,4 @@ Never run `expo start`, `expo run`, `expo prebuild`, EAS commands, cache resets,
 
 ### Cleaning up (orchestrator)
 
-Nothing beyond the orchestrator's own clean-up: `node_modules` and the copied files go with the worktree, and the Jest cache and Stryker files with the ticket's state directory.
+Nothing beyond the orchestrator's own clean-up: `node_modules` and the copied files go with the worktree, and the Jest cache and Stryker files with the ticket's state directory. `rn-capture` stops its own Metro; if a worker was killed mid-capture and something still listens on its Metro port (`lsof -nP -iTCP:<port> -sTCP:LISTEN`), stop that process. A lock left behind is taken over by the next capture, since its owner has exited.
