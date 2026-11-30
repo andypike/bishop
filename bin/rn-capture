@@ -1,30 +1,34 @@
 #!/usr/bin/env bash
-# Captures React Native screenshots for one journey: takes the simulator's
-# lock, starts Metro from the worktree on the given port, fixes the status
-# bar, checks the simulator's screen is updating, launches the development
-# build on this Metro and waits for its screen to settle, runs the Maestro
-# flow, copies its screenshots into <out dir>, then stops Metro and releases
-# the lock, even when something fails.
+# Captures React Native screenshots for one journey, on an iOS simulator or an
+# Android emulator: takes the device's lock, starts Metro from the worktree on
+# the given port, fixes the status bar, checks the device's screen is
+# updating, launches the development build on this Metro and waits for its
+# screen to settle, runs the Maestro flow, copies its screenshots into
+# <out dir>, then stops Metro and releases the lock, even when something fails.
+#
+# <device> is an iOS simulator's UDID, or an Android emulator's adb serial
+# (emulator-5580): a UDID means iOS, anything else Android.
 #
 # The flow starts with the app already open on its start screen: it doesn't
-# launch or stop the app itself. Its `appId:` line names the app.
+# launch or stop the app itself. Its `appId:` line names the app: the bundle
+# identifier on iOS, the package on Android.
 #
 # With an env file, and no .env in the worktree, the file is copied in as
 # .env for Metro to read, and removed afterwards: a worker's worktree has no
 # .env, and its tests mustn't come to depend on one.
 #
-# Usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir> [<env file>]
+# Usage: rn-capture <worktree> <port> <device> <flow file> <out dir> [<env file>]
 # See "Screenshots" in stacks/react-native/environment.md.
 set -uo pipefail
 
 if [ $# -lt 5 ] || [ $# -gt 6 ]; then
-  echo "usage: rn-capture <worktree> <port> <simulator UDID> <flow file> <out dir> [<env file>]" >&2
+  echo "usage: rn-capture <worktree> <port> <device> <flow file> <out dir> [<env file>]" >&2
   exit 64
 fi
 
 worktree=$1
 port=$2
-udid=$3
+device=$3
 flow=$4
 out=$5
 env_file=${6:-}
@@ -33,10 +37,20 @@ lock_wait=${RN_CAPTURE_LOCK_WAIT:-900}      # seconds to wait for another captur
 metro_wait=${RN_CAPTURE_METRO_WAIT:-180}    # seconds to wait for Metro to start
 settle_wait=${RN_CAPTURE_SETTLE_WAIT:-120}  # seconds to wait for the launched app's screen to settle
 
-lock_dir="$HOME/.bishop/locks/simulator-$udid"
+if [[ "$device" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
+  platform=ios
+  name="simulator $device"
+else
+  platform=android
+  name="emulator $device"
+  command -v adb >/dev/null 2>&1 || PATH="$PATH:${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools"
+fi
+
+lock_dir="$HOME/.bishop/locks/device-$device"
 metro_pid=""
 have_lock=""
 copied_env=""
+reversed=""
 
 log() { echo "rn-capture: $*" >&2; }
 
@@ -48,14 +62,89 @@ kill_tree() {
   kill "$pid" 2>/dev/null
 }
 
+# --- The platform's commands -------------------------------------------------
+
+adb_() { adb -s "$device" "$@"; }
+
+# Android's status bar is fixed through SystemUI's demo mode.
+demo() { adb_ shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null 2>&1; }
+
+device_ready() {
+  if [ "$platform" = ios ]; then
+    xcrun simctl list devices booted | grep -q "$device"
+  else
+    [ "$(adb_ get-state 2>/dev/null)" = device ] &&
+      [ "$(adb_ shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]
+  fi
+}
+
+# A release build runs only its own bundle, whatever Metro serves.
+is_development_build() {
+  if [ "$platform" = ios ]; then
+    xcrun simctl get_app_container "$device" "$app_id" >/dev/null 2>&1
+  else
+    adb_ shell dumpsys package "$app_id" 2>/dev/null | grep -q "devlauncher"
+  fi
+}
+
+# The md5 of a fresh screenshot of the device.
+frame() {
+  if [ "$platform" = ios ]; then
+    xcrun simctl io "$device" screenshot "$out/.frame.png" >/dev/null 2>&1 || return
+  else
+    adb_ exec-out screencap -p > "$out/.frame.png" 2>/dev/null || return
+  fi
+  md5 -q "$out/.frame.png"
+}
+
+# The status bar at <hhmm>, with a full battery and nothing else in it.
+status_bar() {
+  if [ "$platform" = ios ]; then
+    xcrun simctl status_bar "$device" override --time "${1:0:1}:${1:1}" \
+      --batteryState charged --batteryLevel 100 >/dev/null 2>&1
+  else
+    adb_ shell settings put global sysui_demo_allowed 1 >/dev/null 2>&1
+    demo enter
+    demo clock -e hhmm "0$1"
+    demo battery -e level 100 -e plugged false
+    demo network -e wifi show -e level 4 -e fully true
+    demo network -e mobile hide
+    demo notifications -e visible false
+  fi
+}
+
+status_bar_clear() {
+  if [ "$platform" = ios ]; then
+    xcrun simctl status_bar "$device" clear >/dev/null 2>&1
+  else
+    demo exit
+  fi
+}
+
+launch() {
+  local url="exp+$slug://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$port"
+  if [ "$platform" = ios ]; then
+    xcrun simctl terminate "$device" "$app_id" >/dev/null 2>&1
+    xcrun simctl openurl "$device" "$url"
+  else
+    # The emulator reaches the host's Metro on its own localhost.
+    adb_ reverse "tcp:$port" "tcp:$port" >/dev/null && reversed=1
+    adb_ shell am force-stop "$app_id"
+    adb_ shell am start -a android.intent.action.VIEW -d "'$url'" >/dev/null
+  fi
+}
+
+# ------------------------------------------------------------------------------
+
 cleanup() {
   [ -n "$copied_env" ] && rm -f "$copied_env"
   if [ -n "$metro_pid" ]; then
     kill_tree "$metro_pid"
     wait "$metro_pid" 2>/dev/null
   fi
+  [ -n "$reversed" ] && adb_ reverse --remove "tcp:$port" >/dev/null 2>&1
   if [ -n "$have_lock" ]; then
-    xcrun simctl status_bar "$udid" clear >/dev/null 2>&1
+    status_bar_clear
     rm -rf "$lock_dir"
   fi
 }
@@ -80,12 +169,7 @@ if [ -z "$slug" ]; then
 fi
 rm -f "$out/config.log"
 
-# The md5 of a fresh screenshot of the simulator.
-frame() {
-  xcrun simctl io "$udid" screenshot "$out/.frame.png" >/dev/null 2>&1 && md5 -q "$out/.frame.png"
-}
-
-# 1. The simulator's lock. A lock whose owner has exited is taken over.
+# 1. The device's lock. A lock whose owner has exited is taken over.
 waited=0
 until mkdir "$lock_dir" 2>/dev/null; do
   owner=$(cat "$lock_dir/pid" 2>/dev/null)
@@ -95,7 +179,7 @@ until mkdir "$lock_dir" 2>/dev/null; do
     continue
   fi
   if [ "$waited" -ge "$lock_wait" ]; then
-    log "simulator $udid still locked by ${owner:-another capture} after ${lock_wait}s"
+    log "$name still locked by ${owner:-another capture} after ${lock_wait}s"
     exit 75
   fi
   sleep 5
@@ -104,9 +188,13 @@ done
 echo $$ > "$lock_dir/pid"
 have_lock=1
 
-# 2. The simulator is booted.
-if ! xcrun simctl list devices booted | grep -q "$udid"; then
-  log "simulator $udid isn't booted"
+# 2. The device is booted, with a development build of the app on it.
+if ! device_ready; then
+  log "$name isn't booted"
+  exit 69
+fi
+if ! is_development_build; then
+  log "$app_id on $name isn't a development build (or isn't installed)"
   exit 69
 fi
 
@@ -138,21 +226,24 @@ done
 # 4. The screen is updating. A simulator whose window is open but hidden can
 #    stop drawing, and screenshots then show an old frame: change the status
 #    bar's clock and check the screenshot changes with it.
-xcrun simctl status_bar "$udid" override --time 9:40 >/dev/null 2>&1
+status_bar 940
 sleep 1
 before=$(frame)
-xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 >/dev/null 2>&1
+status_bar 941
 sleep 1
 if [ "$before" = "$(frame)" ]; then
-  log "the simulator's screen isn't updating: keep its Simulator window visible, or quit the Simulator app and boot it headless (xcrun simctl boot $udid)"
+  if [ "$platform" = ios ]; then
+    log "the simulator's screen isn't updating: keep its Simulator window visible, or quit the Simulator app and boot it headless (xcrun simctl boot $device)"
+  else
+    log "the emulator's screen isn't updating"
+  fi
   exit 71
 fi
 
 # 5. Launch the development build on this Metro, and wait until its screen
 #    stops changing (three identical screenshots in a row): the accessibility
 #    tree is ready long before the splash screen has gone.
-xcrun simctl terminate "$udid" "$app_id" >/dev/null 2>&1
-xcrun simctl openurl "$udid" "exp+$slug://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$port"
+launch
 waited=0
 same=0
 last=""
@@ -170,8 +261,7 @@ done
 rm -f "$out/.frame.png"
 
 # 6. The journey.
-maestro --udid "$udid" test --test-output-dir "$out/maestro" \
-  -e METRO_URL="http%3A%2F%2Flocalhost%3A$port" "$flow" > "$out/maestro.log" 2>&1
+maestro --udid "$device" test --test-output-dir "$out/maestro" "$flow" > "$out/maestro.log" 2>&1
 status=$?
 
 # 7. The screenshots, flat in <out dir>. Failure screenshots stay under maestro/.
