@@ -10,8 +10,10 @@
 # (emulator-5580): a UDID means iOS, anything else Android.
 #
 # The flow starts with the app already open on its start screen: it doesn't
-# launch or stop the app itself. Its `appId:` line names the app: the bundle
-# identifier on iOS, the package on Android.
+# launch or stop the app itself. One flow serves both platforms: it gets
+# APP_ID (the bundle identifier on iOS, the package on Android, from the Expo
+# config) and VIEW (ios or android), for `appId: ${APP_ID}` and screenshot
+# names like `01-orders-${VIEW}`.
 #
 # With an env file, and no .env in the worktree, the file is copied in as
 # .env for Metro to read, and removed afterwards: a worker's worktree has no
@@ -154,17 +156,24 @@ trap 'exit 130' INT TERM
 [ -d "$worktree" ] || { log "no worktree at $worktree"; exit 66; }
 [ -f "$flow" ] || { log "no flow at $flow"; exit 66; }
 [ -z "$env_file" ] || [ -f "$env_file" ] || { log "no env file at $env_file"; exit 66; }
-app_id=$(sed -n 's/^appId:[[:space:]]*//p' "$flow" | head -1 | tr -d "\"' ")
-[ -n "$app_id" ] || { log "the flow has no appId: line"; exit 65; }
 mkdir -p "$out" "$HOME/.bishop/locks"
 flow=$(cd "$(dirname "$flow")" && pwd)/$(basename "$flow")
 out=$(cd "$out" && pwd)
 
-# The development build's link scheme: exp+<slug>.
+# From the Expo config: the slug, for the development build's link scheme
+# (exp+<slug>), and the app's ID on this platform.
 config=$(cd "$worktree" && npx expo config --type public --json 2>"$out/config.log")
-slug=$(printf '%s' "$config" | sed -n 's/.*"slug": *"\([^"]*\)".*/\1/p' | head -1)
+read -r slug app_id < <(printf '%s' "$config" | node -e '
+  let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
+    try { const c = JSON.parse(s); const id = process.argv[1] === "ios" ? c.ios?.bundleIdentifier : c.android?.package
+          console.log(c.slug || "", id || "") } catch { console.log("") }
+  })' "$platform")
 if [ -z "$slug" ]; then
-  log "couldn't read the app's slug with 'npx expo config': $(grep -m1 -i 'error' "$out/config.log" || head -1 "$out/config.log")"
+  log "couldn't read the app's config with 'npx expo config': $(grep -m1 -i 'error' "$out/config.log" || head -1 "$out/config.log")"
+  exit 65
+fi
+if [ -z "$app_id" ]; then
+  log "the Expo config has no $([ "$platform" = ios ] && echo ios.bundleIdentifier || echo android.package)"
   exit 65
 fi
 rm -f "$out/config.log"
@@ -261,7 +270,8 @@ done
 rm -f "$out/.frame.png"
 
 # 6. The journey.
-maestro --udid "$device" test --test-output-dir "$out/maestro" "$flow" > "$out/maestro.log" 2>&1
+maestro --udid "$device" test --test-output-dir "$out/maestro" \
+  -e APP_ID="$app_id" -e VIEW="$platform" "$flow" > "$out/maestro.log" 2>&1
 status=$?
 
 # 7. The screenshots, flat in <out dir>. Failure screenshots stay under maestro/.

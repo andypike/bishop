@@ -42,10 +42,11 @@ In Phase 8, check the list against the diff: any change to `package.json` depend
 Per [`references/screenshots.md`](../../references/screenshots.md); setup and capture are in "Screenshots" in [`environment.md`](./environment.md).
 
 - **UI paths**: the app's screens, components, navigation, styles and theme files, images and fonts, and the translation file. In a typical Expo app: `app/screens`, `app/components`, `app/navigators`, `app/theme`, `app/i18n`, `assets`, and `App.tsx`. Read the paths from the project's layout, and treat any `*.styles.ts` or `styles.ts` file as UI wherever it is.
-- **Targets**: `ios`, the development build on an iOS simulator, which captures one view:
-  - `ios`, the simulator's phone at its own screen size.
+- **Targets**, each the development build on a device kept for screenshots, capturing one view, the phone at its own screen size:
+  - `ios`, on an iOS simulator: view `ios`;
+  - `android`, on an Android emulator: view `android`.
 - **When not to capture**:
-  - the ticket needs a new build (see "Deployment tasks" above): the development build on the simulator can't run its native changes;
+  - the ticket needs a new build (see "Deployment tasks" above): the development build on the device can't run its native changes;
   - the ticket relies on a backend change that isn't on staging yet: the screens would show errors, not the change.
 
   A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there.
