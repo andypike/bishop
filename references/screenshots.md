@@ -15,7 +15,7 @@ A stack without these sections has no screenshots, and its tickets go on as befo
 
 A **target** is something that can capture screens: for Rails, `browser`; for React Native, `ios` and `android`. A target is set up, checked and opted out of as a whole.
 
-Each target captures one or more **views**: the browser captures `desktop` and `mobile`, at the widths in the stack's file, and each simulator captures one phone. Every captured step produces one image per view.
+Each target captures one or more **views**: the browser captures `desktop` and `mobile`, at the widths in the stack's file, and each simulator or emulator captures one phone. Every captured step produces one image per view.
 
 ## When a ticket gets screenshots
 
