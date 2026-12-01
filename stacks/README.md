@@ -60,6 +60,14 @@ A stack that can capture its UI adds a **Screenshots** section to two files, per
   - **Capture**: how a journey becomes images in the media folder.
   - **Worker mode**: what keeps parallel captures apart.
 
+### Optional: Web guidance
+
+A stack whose tickets build web UI (HTML, CSS, browser JavaScript) adds a **Web guidance** section to `stack.md`, per [`references/web-guidance.md`](../references/web-guidance.md). Without it, its tickets don't use web guidance; a stack that isn't web UI can say so in a section of its own, as React Native does, so the skill isn't picked up by mistake.
+
+- **Web paths**: the files whose changes count as web UI.
+- **Adapting the guides**: where the stack puts markup, scripts and styles, and what counts as a new dependency.
+- **Testing**: what the stack's tests can and can't check of what the browser does.
+
 ## Adding a stack
 
 1. Create `stacks/<id>/` with the four files above, every section filled in.

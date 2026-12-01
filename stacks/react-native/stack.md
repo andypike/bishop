@@ -51,6 +51,10 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
 
   A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there.
 
+## Web guidance
+
+None. A React Native app renders native views, not HTML and CSS, so the guides in [`references/web-guidance.md`](../../references/web-guidance.md) don't apply, even though the app is written in TypeScript. Don't invoke the `modern-web-guidance` skill in this stack, whatever its description says about JavaScript.
+
 ## Architecture
 
 How `references/architecture.md` applies to a React Native feature.
