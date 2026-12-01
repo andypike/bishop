@@ -1,4 +1,7 @@
 {
+  "env": {
+    "DISABLE_TELEMETRY": "1"
+  },
   "permissions": {
     "defaultMode": "acceptEdits",
     "additionalDirectories": ["~/.bishop"],
@@ -34,7 +37,8 @@
       "mcp__claude_ai_Linear__list_documents",
       "mcp__claude_ai_Linear__get_project",
       "mcp__claude_ai_Linear__prepare_file_upload",
-      "Bash(rn-capture *)"
+      "Bash(rn-capture *)",
+      "Bash(npx -y modern-web-guidance@latest *)"
     ],
     "deny": [
       "Bash(git push --force *)",
@@ -144,7 +148,7 @@
       "rn-capture *"
     ],
     "filesystem": {
-      "allowWrite": ["~/.bishop", "~/.local/state/mise"]
+      "allowWrite": ["~/.bishop", "~/.local/state/mise", "~/.npm/_cacache", "~/.npm/_npx"]
     },
     "network": {
       "allowUnixSockets": [
@@ -152,7 +156,7 @@
         "~/.orbstack/run/docker.sock",
         "~/.docker/run/docker.sock"
       ],
-      "allowedDomains": ["storage.googleapis.com"]
+      "allowedDomains": ["storage.googleapis.com", "registry.npmjs.org"]
     }
   }
 }
