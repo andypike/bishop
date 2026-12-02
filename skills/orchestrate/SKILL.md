@@ -161,7 +161,7 @@ If the session can't be resumed (the run ends at once with an error saying the c
 
 Skip this step while the project is paused or no slot is free.
 
-1. List the project's issues once, with status, labels, priority, and relations. Find the claimable tickets per the rules in `references/agent-status.md`. A blocker in another project isn't in the listing: fetch it individually.
+1. List the project's issues once, with status, labels, priority, and relations. Find the claimable tickets per the rules in `references/agent-status.md`. A blocker in another project isn't in the listing: fetch it individually. While any backend ticket is unfinished, app tickets aren't claimable (rule 5 there), even if a slot would sit idle; say so in the report when that's what's holding them.
 2. Take them in order: priority (Urgent first, no priority last); at equal priority, Rejected before Todo; then oldest first.
 3. For each, while a slot is free:
    1. **Choose its stack**, per "In auto mode" in `references/stack-selection.md`. A ticket that needs a `stack:*` label and has none isn't claimable: skip it and say so in the report.

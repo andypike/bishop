@@ -18,6 +18,7 @@ A folder named after the stack's ID — lowercase, hyphenated (`rails`, `react-n
 ### `stack.md` — identity, and what the stack changes in planning and delivery
 
 - **ID** — its Linear label `stack:<id>` and its name in a feature document's `Stacks:` line.
+- **Layer** — `backend` (serves an API) or `app` (calls one). In auto mode, a project's backend tickets are all finished before its app tickets are claimed (rule 5 in `references/agent-status.md`).
 - **Detection** — the files and contents that identify a repo as this stack, specific enough that a repo of another stack never matches. Used by `references/stack-selection.md`.
 - **Sensitive changes** — what needs a developer's say-so when the plan didn't include it (escalation trigger 4), on top of the ones every stack shares.
 - **Deployment tasks** — what counts as a deploy-time step, how each is written, what comes first, and how Phase 8 checks the list against the diff.

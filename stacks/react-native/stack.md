@@ -1,6 +1,7 @@
 # React Native (Expo)
 
 - **ID**: `react-native` — also its Linear label, `stack:react-native`, and its name in a feature document's `Stacks:` line.
+- **Layer**: `app`
 
 Expo-managed React Native apps written in TypeScript, tested with Jest. The app talks to a backend — usually a Rails app in a sibling repo — over its API; backend work is a separate ticket in the backend's own stack.
 
