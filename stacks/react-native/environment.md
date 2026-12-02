@@ -112,6 +112,16 @@ if (__DEV__ && process.env.EXPO_PUBLIC_SCREENSHOTS) {
 
 `rn-capture` sets `EXPO_PUBLIC_SCREENSHOTS=1` for its Metro only; the developer's own Metro never does, and `__DEV__` keeps it out of release builds.
 
+`rn-capture` also hides the tools button natively, through the dev client's own launch switches (`__expo_disable_fab`, `__expo_disable_onboarding`, `__expo_disable_auto_launch`) on its deep link, so the button stays hidden even if the switch doesn't run. The warning toasts have no such switch.
+
+If the project's `babel.config.js` inlines environment variables at transform time (`transform-inline-environment-variables`), Metro's transform cache, keyed on file content, can serve `App.tsx` with `EXPO_PUBLIC_SCREENSHOTS` baked in as undefined, and the switch never runs. Give screenshot runs their own cache in `metro.config.js`:
+
+```js
+if (process.env.EXPO_PUBLIC_SCREENSHOTS) {
+  config.cacheVersion = `${config.cacheVersion ?? ""}screenshots`
+}
+```
+
 ### Readiness check
 
 Both targets need:

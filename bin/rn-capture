@@ -124,7 +124,10 @@ status_bar_clear() {
 }
 
 launch() {
-  local url="exp+$slug://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$port"
+  # The __expo_disable_* params are the dev client's own launch switches (Expo's CLI
+  # passes them too): no floating tools button, no dev menu onboarding or auto-open.
+  # They work natively, so a capture is clean even if the app's JS switch doesn't run.
+  local url="exp+$slug://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$port&__expo_disable_fab=1&__expo_disable_onboarding=1&__expo_disable_auto_launch=1"
   if [ "$platform" = ios ]; then
     xcrun simctl terminate "$device" "$app_id" >/dev/null 2>&1
     xcrun simctl openurl "$device" "$url"
