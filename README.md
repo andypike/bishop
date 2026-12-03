@@ -17,6 +17,7 @@ Once a feature is planned, it can write the client's Statement of Work: it asks 
 ## Prerequisites
 
 - A Linear MCP connector configured in the Claude Code session (used to read and create tickets, create feature documents, and post comments).
+- Optional: a Figma MCP connector, when tickets link to Figma designs. Auto mode workers may read designs, tokens, screenshots and assets through it, but never change a Figma file (`settings/worker.json` allows only its read tools).
 - For each stack the project uses, what `stacks/<stack>/` asks for. For Rails:
   - Target project uses RSpec or Minitest, and ideally already has RuboCop and RubyCritic configured (the workflow will ask before adding either).
   - [Evilution](https://github.com/marinazzio/evilution) for mutation testing — used instead of `mutant`, which requires a paid license for private code. Add `gem "evilution", group: :test` to the target project's Gemfile.
