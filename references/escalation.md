@@ -39,6 +39,10 @@ And one from keeping an open PR mergeable (see "Resolving merge conflicts" in th
 
 10. **Merge conflict needs a decision** — resolving it would mean choosing between this ticket's behaviour and another ticket's, departing from the architecture document, or the tests still fail after the merge and two fix attempts. Run `git merge --abort` first, so the branch is back where it was, then park with `agent:needs-input`, naming the conflicted files and the ticket whose PR they came from.
 
+And one from screenshots, which are mandatory for UI changes (see `references/screenshots.md`):
+
+11. **Screenshot capture failed** — a before or after capture failed on a target the plan didn't exempt, after one retry with the journey fixed: the device isn't ready, the app won't load, it isn't signed in, or a step can't be reached. Park with `agent:needs-input` before going further (the before capture before the first slice, the after capture before the PR), naming the target, the step, the error, and the likely fix. On resume, retry the capture first.
+
 ## Before parking
 
 Once implementation has started, leave the branch in a state the developer can pick up:
@@ -59,7 +63,7 @@ Every parking comment opens with a `**🤖 Agent — …**` heading. On resume, 
 
 **Slices** — <the ordered TDD slices>
 
-**Screenshots** — <the journey, its data and targets, per references/screenshots.md; or why there are none, e.g. "no UI changes". Omit for a stack without screenshots>
+**Screenshots** — <the journey, its data and targets, per references/screenshots.md, with any exempt target and its reason, and any target not ready yet (also a question below); or "none: no UI changes". Omit for a stack without screenshots>
 
 **Decisions** — <decision log: what was decided and why, including scope calls>
 

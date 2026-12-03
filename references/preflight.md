@@ -35,7 +35,7 @@ Checks 7–10 run for each repo in the `Stacks:` line, and report under the repo
 9. **Push access** — `gh auth status` succeeds, and `gh repo view <owner/repo> --json viewerPermission` reports `WRITE`, `MAINTAIN`, or `ADMIN`. ❌ otherwise.
 10. **Branch clean-up** — `gh repo view <owner/repo> --json deleteBranchOnMerge`. ⚠️ if off: merged ticket branches will pile up on GitHub; suggest turning on "Automatically delete head branches".
 
-Then, once for the machine, when any stack in `Stacks:` has a **Screenshots** section: `gh pr create --help` lists `--attach`. ⚠️ if not: no PR can carry screenshots until `gh` is upgraded, so every worker skips them. This check isn't numbered.
+Then, once for the machine, when any stack in `Stacks:` has a **Screenshots** section: `gh pr create --help` lists `--attach`. ⚠️ if not: no PR can carry screenshots until `gh` is upgraded, so every worker's screenshots are exempt (`gh can't attach images`) until then. This check isn't numbered.
 
 And once for the machine, when any stack in `Stacks:` has a **Web guidance** section: run the readiness check in "Setup" in `references/web-guidance.md` (`claude plugin list` shows `modern-web-guidance@googlechrome` enabled). ⚠️ if not, never ❌: workers carry on without web guidance until the plugin is installed. This check isn't numbered either.
 

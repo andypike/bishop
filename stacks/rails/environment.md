@@ -242,7 +242,7 @@ When the container exists but has stopped, starting it again (`docker start shop
 
 4. **Move the images** from `tmp/screenshots/out/` in the checkout to `media/before/` or `media/after/` in the media folder. Then empty `tmp/screenshots/out/`. Delete `tmp/screenshots/` once the PR is open.
 
-**Failures.** If a step fails (an element isn't found, or the page errors), read RSpec's output and the failure screenshot Capybara saves in `tmp/capybara`. Fix the journey, not the app, and run it again, once. If it still fails, the target gets a skip line naming the step.
+**Failures.** If a step fails (an element isn't found, or the page errors), read RSpec's output and the failure screenshot Capybara saves in `tmp/capybara`. Fix the journey, not the app, and run it again, once. If it still fails, the capture has failed: stop, per "When a capture fails" in `references/screenshots.md`, naming the step.
 
 ## Worker mode (auto mode)
 
@@ -337,7 +337,7 @@ Run as part of the orchestrator's preflight (`references/preflight.md`), after t
 - **Worker prefix** — build it, with a placeholder for the ticket, and run the database check above using `preflight` as the ticket. It must print `<test db name>_preflight` (and the development name, for `DATABASE_URL` projects). Check every other database the app connects to as well: each must resolve to a per-worker name. ❌ if the primary database can't be separated, explaining the `database.yml` change the project needs. ⚠️ if only a secondary database can't be: the project runs with one worker.
 - **Shared services** — per "Shared services that tests write to" above. ⚠️ if tests write to a shared service that can't be separated per worker: the project runs with **one** active worker until it can. Say what the project needs to add.
 - **Gitignored files** — list the files to copy into each new worktree, per item 7 of "Working out the prefix" above. Show the list so the developer can spot anything missing or anything that shouldn't be copied.
-- **Screenshots**: the readiness check in "Screenshots" above, unless `browser` is opted out for this repo. If it isn't ready, ⚠️ only, with the setup steps that are missing: "set it up, or opt out". Workers then skip it.
+- **Screenshots**: the readiness check in "Screenshots" above, unless `browser` is opted out for this repo. If it isn't ready, ⚠️ only, with the setup steps that are missing: "set it up, or opt out". Workers then flag it in the plan, and park if it still isn't ready when they capture.
 
 **Smoke test command**, for preflight's headless smoke test: `<worker prefix> ruby -v`. If it fails, check whether the Docker socket is reachable from the worker's sandbox.
 
@@ -357,7 +357,7 @@ Once the orchestrator has created a ticket's worktree (or the epic review's, wit
 
 1. Copy in the files listed in `project.md`.
 2. Create any per-worker databases `project.md` lists for the orchestrator to create.
-3. If `browser` screenshots are ready through a browser container, check the Chromium container is running, and `docker start` it if it isn't. If it won't start, leave the target out of this worker's prompt; the PR's skip line will say why.
+3. If `browser` screenshots are ready through a browser container, check the Chromium container is running, and `docker start` it if it isn't. If it won't start, list the target as `not ready: <why>` in this worker's prompt.
 
 ### Worker prompt
 
@@ -379,7 +379,7 @@ Screenshots: browser (desktop, mobile), <a browser in the app image | a browser 
 <screenshot prefix>
 ```
 
-Otherwise add `Screenshots: browser skipped: <reason from project.md>`.
+Otherwise add `Screenshots: browser not ready: <reason from project.md>. Flag it in the plan; screenshots are mandatory for UI changes.` If `browser` is opted out, add `Screenshots: browser opted out.`
 
 ### Using it (worker)
 

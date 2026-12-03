@@ -9,7 +9,7 @@ What's the same for every stack is here. How a stack captures its screens is in 
 
 A stack without these sections has no screenshots, and its tickets go on as before.
 
-**Screenshots never block a ticket.** A failed or unavailable capture is reported in the PR, never fails the quality gate, and never parks a ticket.
+**Screenshots are mandatory for UI changes.** A ticket that touches the stack's UI paths captures every target that isn't opted out, unless the plan agreed an exemption for it (see [Exemptions](#exemptions)). A capture that fails for any other reason stops the ticket until it's fixed (see [When a capture fails](#when-a-capture-fails)): a reviewer comparing before and after is the point, and a "before" missed at the start can't be taken once the branch has changed.
 
 ## Targets and views
 
@@ -19,13 +19,27 @@ Each target captures one or more **views**: the browser captures `desktop` and `
 
 ## When a ticket gets screenshots
 
-A ticket gets screenshots when its plan touches any of the stack's UI paths, and at least one target is ready. None are taken when:
+A ticket gets screenshots when its plan touches any of the stack's UI paths. Every target that isn't opted out captures, unless the plan exempts it.
 
-- the diff touches no UI paths;
-- the stack's file says the change can't be captured: for React Native, a ticket that needs a new native build, or an app ticket that relies on an endpoint that isn't on staging yet;
-- every target is opted out or not ready.
+### Exemptions
 
-Some targets can be skipped while others still capture. Each one skipped gets a skip line in the PR (see [Skip lines](#skip-lines)).
+A target is skipped only for one of these reasons, and only when the plan says so and the developer approved it at the plan gate:
+
+- the diff touches no UI paths (no Screenshots section at all);
+- the stack's **When not to capture** list covers the change: for React Native, a ticket that needs a new native build, or an app ticket that relies on an endpoint that isn't on staging yet;
+- the target is opted out for the repo (see [Opting out](#opting-out));
+- `gh` can't attach images on this machine (preflight warns about it), so no PR can carry them until it's upgraded.
+
+Each exempt target gets a skip line in the PR, with the agreed reason (see [Skip lines](#skip-lines)). A target that isn't ready, a device that won't launch the app, an expired sign-in or a capture error is **not** an exemption: it's a failure, handled below.
+
+### When a capture fails
+
+If the before or after capture fails on a target the plan didn't exempt:
+
+- **Auto mode:** park with `agent:needs-input` (trigger 11 in `references/escalation.md`). The comment names the target and the step that failed, the error, and the likely fix — the dev build on the device is older than a native change on the epic (rebuild and reinstall), the app isn't signed in to staging, the device isn't booted, the browser container isn't running. Once the developer has fixed it and swapped to `agent:answered`, retry the capture where it stopped (the before capture before any slice, the after capture before the PR).
+- **Interactive mode:** show the developer the same, and wait for them to fix it or to agree an exemption.
+
+Never capture "before" from code that already has the ticket's changes, and never open the PR with a failed capture standing in for an image. The developer can still agree an exemption in their reply ("skip android for this one"): the PR then gets a skip line with their reason.
 
 ## The journey, in the plan
 
@@ -44,7 +58,7 @@ Data: an admin, signed in, with two orders (one exported)
 
 - **Step names** are short, lowercase and hyphenated. They name the images and the PR rows.
 - **Data** says what the journey needs to exist. The stack's file says where that data comes from: Rails builds it with factories in the test database; React Native uses what's already on staging.
-- **Targets** lists the targets that are ready and not opted out.
+- **Targets** lists every target that isn't opted out. A target exempted for this ticket is listed with its reason (`android: exempt, needs a new native build`), so the developer agrees it with the rest of the plan. A target that isn't ready yet is listed as `not ready: <reason>`, flagged in the plan's questions: it has to be fixed before Phase 5, or exempted.
 
 The developer approves the journey at the plan gate with the rest of the plan. In auto mode, it's part of the plan-for-approval comment.
 
@@ -53,7 +67,7 @@ The developer approves the journey at the plan gate with the rest of the plan. I
 - **Before**: at the start of Phase 5, after the ticket branch is settled (in auto mode, after the epic merge) and before the first slice. The images show the PR's base. A step whose screen doesn't exist yet, or that needs data or routes the base doesn't have, is recorded as **new**, with no before image.
 - **After**: at the end of Phase 6, once the gate is clean, so the images show the final code. If a later fix loops back through Phase 6, take them again.
 
-Both runs walk the same journey. If the after run can't reach a step it reached before, that's a finding to look at, not a screenshot problem.
+Both runs walk the same journey. If the after run can't reach a step it reached before, that's a finding to look at: the change may have broken the journey. Either fix it, or treat it as a failed capture.
 
 ## The media folder
 
@@ -78,9 +92,9 @@ A missing file, or a repo or target missing from it, means on. The file is per d
 
 - **Interactive mode, Phase 2:** run the readiness check for each target that isn't opted out. For each one that isn't ready, ask once:
   - **Set it up now**: show the steps from the stack's file. Setup that changes the project (a gem, a support file) is added only with the developer's approval, as its own commit.
-  - **Skip it for this ticket.**
+  - **Exempt it for this ticket**, for one of the reasons in [Exemptions](#exemptions).
   - **Opt out for this repo**: write it to the file.
-- **Auto mode:** preflight runs the readiness checks and warns about any target that isn't ready, without blocking (see `references/preflight.md`). The worker prompt lists the ready targets. Workers capture only those; the rest get a skip line.
+- **Auto mode:** preflight runs the readiness checks and warns about any target that isn't ready, without blocking (see `references/preflight.md`). The orchestrator runs them again at claim. The worker prompt lists each target that isn't opted out, as ready or `not ready: <reason>`. Planning doesn't need a device, so a target that isn't ready doesn't stop the claim, but the plan flags it, and if it's still not ready when the before capture runs, the worker parks.
 
 ## Uploading
 
@@ -123,10 +137,10 @@ Upload the next file only once the previous one has finished. Uploads are privat
 
 ## Skip lines
 
-Whatever stops a capture or an upload, it's reported as one line, in the PR and in the final comment:
+An exempt target, or an upload that failed after the images were captured, is reported as one line, in the PR and in the final comment:
 
 ```
 Screenshots skipped (<target>): <reason>
 ```
 
-Use one line per target, with a reason someone can act on: `no Chromium reachable at CHROME_WS_URL`, `opted out`, `needs a new native build`, `step 3 (export-dialog) not found`. Leave out `(<target>)` when the reason applies to every target, as in `Screenshots skipped: no UI changes`. A ticket whose diff touches no UI paths needs no line at all.
+Use one line per target, with the reason agreed in the plan or given by the developer: `opted out`, `needs a new native build`, `endpoint not on staging yet`, `upload failed`. Leave out `(<target>)` when the reason applies to every target. A ticket whose diff touches no UI paths needs no line at all. A failed capture never becomes a skip line on its own: it parks the ticket (see [When a capture fails](#when-a-capture-fails)).

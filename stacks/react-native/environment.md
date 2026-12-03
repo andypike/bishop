@@ -143,7 +143,7 @@ The app's IDs are in `npx expo config --type public --json`: `ios.bundleIdentifi
 
 When a device exists but isn't running, starting it (`xcrun simctl boot <udid>`, or the headless `emulator` command above) is part of setting up, not a project change.
 
-Whether the app is signed in to staging can't be checked in advance. A journey that lands on a sign-in screen fails at its first step, and its skip line says so.
+Whether the app is signed in to staging can't be checked in advance. A journey that lands on a sign-in screen fails at its first step: a failed capture, whose parking comment says `not signed in to staging`.
 
 ### Capture
 
@@ -199,7 +199,7 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 
 **Failures.** `rn-capture` prints one line saying what went wrong, and exits with a code that says which part failed:
 
-| Exit | Cause | Skip line reason |
+| Exit | Cause | Reason to report |
 | --- | --- | --- |
 | 64, 66 | a wrong argument, or a missing file | fix the command, and run it again |
 | 65 | the Expo config couldn't be read, or has no ID for this platform | `couldn't read the Expo config` |
@@ -209,7 +209,7 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 | 75 | another capture held the device for 15 minutes | `simulator busy` or `emulator busy` |
 | anything else | the flow failed (see `maestro.log`) | `step <n> (<step>) not found` |
 
-When the flow fails, read `maestro.log` and the failure screenshot under `maestro/`. Fix the journey, not the app, and run it again, once. If it still fails, the target gets a skip line naming the step; a sign-in screen in the failure screenshot means `not signed in to staging`.
+When the flow fails, read `maestro.log` and the failure screenshot under `maestro/`. Fix the journey, not the app, and run it again, once. If it still fails, the capture has failed: stop, per "When a capture fails" in `references/screenshots.md`, naming the step. A sign-in screen in the failure screenshot means `not signed in to staging`; an error screen at launch after a native change on the epic usually means the dev build on the device is out of date.
 
 ## Worker mode (auto mode)
 
@@ -235,7 +235,7 @@ Run as part of the orchestrator's preflight (`references/preflight.md`), after t
 - **Node** — `node -v` from the main checkout's root, and from the scratch worktree below, both match the project's `.nvmrc` major version. ❌ otherwise: the machine isn't switching Node per directory; point the developer at [Node versions](#node-versions).
 - **Install** — a frozen install succeeds in a scratch worktree of the epic branch (create it with `git worktree add`, run the install command, run the test suite once from the scratch worktree's root, then remove it — the test run may ask the developer's permission, which is fine at preflight). ❌ with the error if either fails: every claim would fail the same way. Report how long the install and the suite took; that's the per-ticket overhead.
 - **Gitignored files** — list the files to copy into each new worktree, per item 5 above. Show the list so the developer can spot anything missing or anything that shouldn't be copied.
-- **Screenshots** — the readiness check in "Screenshots" above, for each of `ios` and `android` that isn't opted out for this repo. A target that isn't ready is ⚠️ only, with the setup steps that are missing: "set it up, or opt out". Workers then skip it.
+- **Screenshots** — the readiness check in "Screenshots" above, for each of `ios` and `android` that isn't opted out for this repo. A target that isn't ready is ⚠️ only, with the setup steps that are missing: "set it up, or opt out". Workers then flag it in the plan, and park if it still isn't ready when they capture.
 
 **Smoke test command**, for preflight's headless smoke test: `node -v && npx jest --version`, from the main checkout. If it fails, check whether the worker's sandbox can run Node.
 
@@ -257,7 +257,7 @@ Once the orchestrator has created a ticket's worktree (or the epic review's):
 2. Run the recorded install command for the worktree, alone, from the orchestrator's session (it needs the network, which workers' sandboxes don't allow). If it fails, don't start the worker: report it, and leave the ticket claimed so the next tick retries.
 3. If any screenshot target is ready:
    - give the worker a **Metro port**: the lowest from 8091 up that no other active worker's `worker.md` records, and record it in this worker's `worker.md` (8090 is left for the developer's own captures). One port serves both targets, since the worker captures them one after the other;
-   - check each ready target's device is running, and start it if it isn't (`xcrun simctl boot <udid>`; the headless `emulator` command in "Setup"). If one won't start, leave that target out of this worker's prompt; the PR's skip line will say why.
+   - check each ready target's device is running, and start it if it isn't (`xcrun simctl boot <udid>`; the headless `emulator` command in "Setup"). If one won't start, list that target as `not ready: <why>` in this worker's prompt.
 
    Workers share each device: `rn-capture`'s lock lets one capture run on it at a time, and the rest wait.
 
@@ -285,7 +285,7 @@ rn-capture <worktree> <port> <device> <state dir>/journey.yaml <state dir>/media
 Run it by name, as one command with nothing chained to it: only that form is allowed outside the sandbox.
 ```
 
-For each target that isn't ready, add `Screenshots: <target> skipped: <reason from project.md>`.
+For each target that isn't ready, add `Screenshots: <target> not ready: <reason from project.md>. Flag it in the plan; screenshots are mandatory for UI changes.` For each opted-out target, add `Screenshots: <target> opted out.`
 
 ### Using it (worker)
 
