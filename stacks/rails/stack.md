@@ -1,6 +1,7 @@
 # Ruby on Rails
 
 - **ID**: `rails` — also its Linear label, `stack:rails`, and its name in a feature document's `Stacks:` line.
+- **Layer**: `backend`
 
 ## Detection
 

@@ -15,12 +15,13 @@ Linear is the source of truth for every ticket worked in auto mode. A ticket's *
 
 ## Claimable tickets
 
-Todo and Rejected also hold work that isn't for agents: client actions, or a rejection the developer is still investigating. So the developer releases a ticket to agents explicitly, with the `agent:claimable` label. The orchestrator claims a ticket only when all four hold:
+Todo and Rejected also hold work that isn't for agents: client actions, or a rejection the developer is still investigating. So the developer releases a ticket to agents explicitly, with the `agent:claimable` label. The orchestrator claims a ticket only when all five hold:
 
 1. It belongs to **the Linear project the orchestrator was started for**. Several projects can be in flight at once; one orchestrator works one project and its epic branch, never tickets from another project.
 2. Its status is **Todo** or **Rejected**.
 3. It carries **`agent:claimable`**.
 4. It is **unblocked**: every one of its `blockedBy` tickets is in QA or Done, since both mean the blocker's code is on the epic branch.
+5. **The backend is finished first.** In a project with both backend and app tickets, an app ticket is claimable only once every backend ticket in the project is in QA, Done or Canceled. A ticket's layer is its stack's **Layer** (in the stack's `stack.md`), read from its `stack:*` label; tickets without one don't count. The app is built on the backend's API, and reviewing one codebase's work before switching to the other is easier. A backend ticket that comes back as Rejected holds app claims again until it's back in QA. Tickets already claimed are unaffected: a parked app ticket still resumes when the developer responds.
 
 The Linear MCP returns `blockedBy` as IDs only, so read the blockers' statuses from a single project-wide issue listing rather than fetching each one.
 

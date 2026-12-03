@@ -1,10 +1,12 @@
 # Epic Review
 
-Every ticket's PR is code reviewed on its own, but nothing reviews the epic as a whole: how tickets merged weeks apart fit together, code duplicated across them, and assumptions one ticket made that a later one broke. The epic review does that once a project's tickets are all merged, before the client tests the epic.
+Every ticket's PR is code reviewed on its own, but nothing reviews the epic as a whole: how tickets merged weeks apart fit together, code duplicated across them, and assumptions one ticket made that a later one broke. The epic review does that once a repo's epic is complete, before the client tests it.
 
-It's optional. The orchestrator offers it when the project finishes (step 7 of the orchestrate skill), and the developer can also ask for one at any time with `/bishop:orchestrate "<project>" review`. It runs in the orchestrator's session with the developer present, after the loop has stopped, so nothing else changes the epic while it runs.
+A project spanning repos has an epic branch in each, one per stack, and each is complete once that stack's tickets have all merged — often well before the other stacks', since backend tickets finish before app tickets start. So a review covers one repo's epic, reviewed and fixed on its own, and a **cross-repo check** looks at how the repos fit together once they're all complete.
 
-It runs from the folder the orchestrator runs in, and every command names its repo, per "Repos" in `references/git.md`. A project spanning repos has an epic branch in each: each repo's epic is reviewed and fixed on its own, and a **cross-repo check** looks at how they fit together. Below, "each repo" means each repo in the `Stacks:` line whose epic changed since the root branch.
+It's optional. The orchestrator offers it when a stack's tickets have all finished (step 8 of the orchestrate skill), and the developer can also ask for one at any time with `/bishop:orchestrate "<project>" review [<stack ID>]`. It runs in the orchestrator's session with the developer present. The loop may still be running for other stacks, but nothing changes the reviewed repo's epic while it runs: its stack has no tickets left.
+
+It runs from the folder the orchestrator runs in, and every command names its repo, per "Repos" in `references/git.md`. Below, "each repo" means each repo being reviewed: the one repo offered, or, for `review` without a stack, each repo in the `Stacks:` line whose epic changed since its last review.
 
 ## State
 
@@ -24,18 +26,18 @@ It runs from the folder the orchestrator runs in, and every command names its re
 
 `<repo>` is the repo's name without its owner (`shop-app` for `acme/shop-app`).
 
-`project.md` keeps a **Reviews** list: one line per review with its number, date, the epic SHA it reviewed in each repo, and the outcome (`declined`, `<n> fixed · <n> deferred`, or `fixes not pushed`). The orchestrator offers a review at finish only when some repo's current epic SHA (`git -C <checkout> rev-parse origin/<epic branch>`) differs from the last one on that list, so a project that finishes twice without new merges isn't asked twice.
+`project.md` keeps a **Reviews** list: one line per review with its number, date, the repos it covered and the epic SHA it reviewed in each, and the outcome (`in progress`, `declined`, `<n> fixed · <n> deferred`, or `fixes not pushed`). The orchestrator offers a repo's review only when its current epic SHA (`git -C <checkout> rev-parse origin/<epic branch>`) differs from the last one recorded for that repo, and no review of it is `in progress`. So a stack that finishes twice without new merges isn't asked twice, while one whose rework after a rejection has merged is.
 
 ## Offering it
 
-Ask with `AskUserQuestion`, naming the epic branch and how many tickets merged into it:
+Ask with `AskUserQuestion`, naming the stack, its epic branch, and how many tickets merged into it:
 
-- **Review the epic** — run it now, as below.
-- **Not now** — record `declined` in the Reviews list and end.
+- **Review the epic** — add the review to the Reviews list as `in progress`, then run it, as below.
+- **Not now** — record `declined` for that repo, at its current epic SHA, in the Reviews list and end.
 
 ## 1. Set up
 
-For each repo:
+A review run with `review` rather than offered goes on the Reviews list as `in progress` first, as an accepted offer does. Then, for each repo:
 
 1. `git -C <checkout> fetch origin <epic branch> <root branch>`, then find where the epic started: `git -C <checkout> merge-base origin/<root branch> origin/<epic branch>`. A repo whose epic hasn't moved from there has nothing to review: leave it out.
 2. Create the repo's review worktree, `worktrees/epic-review-<repo>`, on a new fix branch, `<epic name>_review_fixes` (the epic's name without `epic/`, e.g. `csv_export_review_fixes`), the same way a ticket's worktree is made in `references/git.md`. If the worktree or branch is left over from an earlier review, remove them first (`git -C <checkout> worktree remove`, `git -C <checkout> branch -D`); if git refuses, stop and report it.
@@ -46,13 +48,13 @@ Then create the next `epic-review-<n>` folder and append `Review · started · <
 
 For each repo, invoke the `code-review` skill at **`xhigh`** effort on that repo's whole epic change: the diff from its merge-base to `origin/<epic branch>`, with files read from its review worktree. Say in the request that each ticket was already reviewed alone, so the most valuable findings are the ones only visible across tickets — but don't limit it to those. Run the repos one after another, not at once: each review fans out to many agents.
 
-**Cross-repo check** — when more than one repo was reviewed, also check that they fit together. Invoke an `Explore` agent with the architecture document's **API contract**, and both review worktrees' paths, asking it to compare, for every endpoint the epics add or change:
+**Cross-repo check** — when the project spans more than one repo and every stack has now finished (each stack's tickets are all in QA, Done or Canceled, as in step 8 of the orchestrate skill), also check that they fit together. This usually happens in the review of the last stack to finish, so the other repos were reviewed earlier, on their own. Invoke an `Explore` agent with the architecture document's **API contract** and, for each repo, where to read it as built: the review worktree's path for a repo in this review; for any other, its checkout and epic branch, to read with `git -C <checkout> show origin/<epic branch>:<path>` after a `git -C <checkout> fetch origin <epic branch>`. Ask it to compare, for every endpoint the epics add or change:
 
 - the backend as built: route, controller, parameters, and the response it serialises, including error responses;
 - the app as built: the request its API service sends, the type and mapper it reads the response with, and how it handles each error;
 - the contract.
 
-Each mismatch is a finding (a field named differently, a status code the app doesn't handle, an endpoint the app calls that the backend doesn't have), against the repo that departs from the contract — or both, when the contract itself has a gap.
+Each mismatch is a finding (a field named differently, a status code the app doesn't handle, an endpoint the app calls that the backend doesn't have), against the repo that departs from the contract — or both, when the contract itself has a gap. A finding against a repo that isn't in this review is decided like any other; if it's to be fixed, set up that repo's review worktree as in [Set up](#1-set-up) before fixing, and its fix pushes to that repo's epic.
 
 Each review fans out to many reviewers and verifiers and can run for a long time; log `Review · code review · <repo> · running` before each starts, and `Review · cross-repo check · running` before the check.
 
@@ -84,7 +86,7 @@ If nothing is to be fixed, go to [Finish](#6-finish).
 
 ## 4. Fix
 
-A headless fixer makes the fixes, one per repo with findings to fix, the same way a worker works a ticket: in that repo's review worktree, kept apart the same way (its own databases, for Rails), under `settings/worker.json`. The orchestrator never writes code. Fixers in different repos can run at the same time, within `max_workers`.
+A headless fixer makes the fixes, one per repo with findings to fix, the same way a worker works a ticket: in that repo's review worktree, kept apart the same way (its own databases, for Rails), under `settings/worker.json`. The orchestrator never writes code. Fixers in different repos can run at the same time, within `max_workers`, counting any ticket workers still running for other stacks; ticks count running fixers as taken slots too.
 
 For each repo with findings to fix — `<review state dir>` below is that repo's fixer folder, `epic-review-<n>-<repo>/`, and `<review folder>` is the review's own `epic-review-<n>/`:
 
@@ -129,7 +131,7 @@ Report each finding's outcome — fixed with its commit, or skipped and why. Rec
 ## 6. Finish
 
 1. For each repo, unless its fix branch was left for the developer: remove its review worktree (`git -C <checkout> worktree remove`, without `--force`), delete the fix branch (`git -C <checkout> branch -D <fix branch>`), and undo the stack's setup for the review per "Cleaning up" in the stack's `environment.md`.
-2. Add the review to the Reviews list in `project.md`, with each repo's epic SHA after any push.
+2. Replace the review's `in progress` line in the Reviews list in `project.md` with its outcome, and each repo's epic SHA after any push.
 3. Append `Cleaned up · review <n>` to `progress.md`.
 4. End with a short summary: findings fixed and pushed, findings deferred and where they were recorded, and anything left for the developer.
 
