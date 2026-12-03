@@ -56,7 +56,7 @@ The prerequisites above are for the ticket workflows. `react-native-upgrade` run
 - `settings/worker.json` — permissions and sandbox rules for headless auto mode agents.
 - `settings/orchestrator.json` — permissions for the orchestrator's session.
 - `bin/start-worker` — starts or resumes one auto mode agent in the background.
-- `references/epic-review.md` — the optional code review of a whole epic once its tickets have all merged, and how its findings get fixed.
+- `references/epic-review.md` — the optional code review of a repo's whole epic once its stack's tickets have all merged, and how its findings get fixed.
 - `bin/wait-for-worker` — waits for one auto mode agent to exit (used by the epic review).
 - `bin/agent-status` — a live view of where each auto mode agent is, from the progress logs they keep.
 - `apps/menubar/` — a macOS menu bar app showing the same, with Linear status, notifications and links.
