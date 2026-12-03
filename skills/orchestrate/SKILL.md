@@ -18,7 +18,7 @@ References:
 - [`references/git.md`](../../references/git.md) — the project's repos and how every command names its repo, the epic branch, ticket branch names, and creating worktrees.
 
 **Every git and `gh` command here names its repo**: `git -C <checkout> …` and `gh … --repo <owner/repo>`, using the ticket's repo — the one its stack lives in, as recorded in `project.md` (see "Repos" in `references/git.md`). That holds even for a single-repo project.
-- [`references/epic-review.md`](../../references/epic-review.md) — the optional review of the whole epic once the project finishes, and fixing what it finds.
+- [`references/epic-review.md`](../../references/epic-review.md) — the optional review of a repo's whole epic once its stack's tickets have all merged, and fixing what it finds.
 
 ## Starting the orchestrator
 
@@ -37,7 +37,7 @@ An optional `max_workers: <n>` after the project name sets how many workers may 
 
 Keep the session open while auto mode should run. Stopping the loop stops new work; workers already running finish their current run. The orchestrator stops its own loop once the project is finished (step 7).
 
-`/bishop:orchestrate "<Linear project name>" review` — with `review` after the project name — doesn't tick: it runs an epic review straight away, per `references/epic-review.md`. Run it without a loop, after stopping any loop for the project.
+`/bishop:orchestrate "<Linear project name>" review [<stack ID>]` — with `review` after the project name — doesn't tick: it runs an epic review straight away, per `references/epic-review.md`, of the named stack's repo, or of every repo whose epic changed since its last review when no stack is named. Run it without a loop, after stopping any loop for the project.
 
 ## State
 
@@ -78,6 +78,7 @@ Do these in order. Each step reads the state the previous step left, so a crash 
 5. **Claim** — new claimable tickets, while worker slots are free.
 6. **Report** — one short summary.
 7. **Finish** — stop the loop if the project has nothing left to do.
+8. **Offer epic reviews** — for each stack whose tickets have all finished since its epic was last reviewed.
 
 Steps 4 and 5 share the worker slots: resumes go first, so work already underway finishes before new work starts. A slot is a **running** worker — a ticket parked on a 🔴 label holds no slot.
 
@@ -241,11 +242,23 @@ The project is **finished** when all of these hold after this tick:
 
 Then end auto mode for the project: set `loop` to `finished` in `status.json`, cancel the loop that runs this skill, and end the report with `Project finished — loop stopped.` For a fixed-interval loop, find its job with `CronList` (the one whose prompt is this skill for this project) and delete it with `CronDelete`; for a self-paced loop, stop it rather than scheduling another wakeup. Don't ask first — finishing is the expected end of the run.
 
-Once the loop is stopped, offer an **epic review**, per "Offering it" in `references/epic-review.md`: a code review of the whole epic, now that every ticket has merged into it, with the developer choosing which findings to fix as new commits on the epic. Skip the offer if no repo's epic has changed since its last review.
+Then go on to step 8: any stack that finished on this tick still gets its epic review offer.
 
 If a clean-up step failed (a worktree git refused to remove), the project isn't finished: the loop keeps running so the next tick retries, and the report keeps saying what's stuck.
 
 A ticket in QA that comes back as Rejected after this needs the orchestrator started again.
+
+## Step 8 — Offer epic reviews
+
+Each stack's tickets merge into the epic branch in that stack's repo, so a repo's epic is complete once its stack's tickets are, even while other stacks still have work. That's the time to review it as a whole. A stack is **finished** when it has at least one ticket in the project (by its `stack:*` label) and, after this tick:
+
+- every one of its tickets is in QA, Done, or Canceled;
+- none of them has a worker running;
+- every one of their `worker.md` files is marked cleaned up.
+
+For each finished stack whose repo's epic has changed since its last review (see "Reviews" in `references/epic-review.md`; `git -C <checkout> fetch origin <epic branch>` first, running it alone), offer an **epic review** of that repo, per "Offering it" there: a code review of the whole epic, with the developer choosing which findings to fix as new commits on it. Offer one stack at a time; a stack already reviewed or declined at its current epic isn't asked again, so later ticks skip it.
+
+The review runs in this session, so no ticks run while the question is open or the code review runs: the other stacks' workers carry on, but nothing reaps, resumes or claims until it ends. While its fixers run, the session waits in the background and ticks run again; they leave the review's worktrees and `epic-review-*` folders alone (a fixer's `pid` isn't a ticket's), count running fixers against `max_workers`, and skip offering a repo whose review is in progress. Nothing else changes the reviewed repo's epic meanwhile, since its stack has no tickets left. When the project has finished (step 7), the loop is already stopped; otherwise it carries on afterwards.
 
 ## Usage limits
 
