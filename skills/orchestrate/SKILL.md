@@ -192,7 +192,7 @@ Run until you park the ticket or open the PR, then exit.
 
 Fill in the stack's block from that stack's part of `project.md`. If `project.md` lists skipped quality tools, add: `Skipped for this project by the developer: <tools>. Don't run them; report them as skipped in the baseline and the PR.` For a Rejected ticket, add to the ticket line: `This is rework after QA: the developer's comments since the last merge are the scope.`
 
-Screenshots come in the stack's block, which lists the ready targets and the reason for any that aren't. If `project.md` says `gh` has no `--attach`, replace them all with `Screenshots: skipped: gh can't attach images (upgrade gh)`.
+Screenshots come in the stack's block, which lists each target that isn't opted out as ready or `not ready: <reason>`. Screenshots are mandatory for UI changes: a target that isn't ready doesn't stop the claim (planning needs no device), but the worker flags it in its plan and parks if it's still not ready when it captures. If `project.md` says `gh` has no `--attach`, replace them all with `Screenshots: skipped: gh can't attach images (upgrade gh)`.
 
 ## Step 6 — Report
 

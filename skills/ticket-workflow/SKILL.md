@@ -125,7 +125,7 @@ Read-only exploration of the target codebase:
 - Note which parts of the style guide are most relevant to this change.
 - **Tool detection**: check which of the stack's tools are configured, per "Tool detection" in the stack's `quality-gates.md`. If something's missing, flag it and ask before adding it as a dev dependency.
 - **Environment detection**: work out where and how commands run, per the stack's `environment.md` (for Rails: the compose file, the Compose CLI, and the app service). Every command from here on — baseline capture included — runs that way.
-- **Screenshots**: if the stack has a Screenshots section and the ticket looks likely to touch its UI paths, run the readiness check for each target that isn't opted out, and ask once about any that isn't ready (set it up now, skip it for this ticket, or opt out for this repo), per "Opting out" in `references/screenshots.md`.
+- **Screenshots**: if the stack has a Screenshots section and the ticket looks likely to touch its UI paths, run the readiness check for each target that isn't opted out, and ask once about any that isn't ready (set it up now, exempt it for this ticket for one of the reasons in "Exemptions", or opt out for this repo), per `references/screenshots.md`. Screenshots are mandatory for UI changes: a target can only be left out with an agreed reason.
 - **Web guidance**: if the stack has a Web guidance section and the ticket looks likely to touch its web paths, check the `modern-web-guidance` skill is available, and note the project's Baseline target (its `.mwgrc`, or Widely available), per `references/web-guidance.md`. If the skill isn't available, carry on without it and say so in the plan.
 
 **As soon as investigation is far enough along to know what to run, kick off baseline metric capture in the background** (every check in the stack's table except mutation testing — commands in the stack's `quality-gates.md`). These can be slow; don't block the conversation on them. Mutation testing is *not* run here — there's no diff yet to mutate against.
@@ -135,7 +135,7 @@ Read-only exploration of the target codebase:
 - The stack comes from your prompt; don't choose it again. Do check the repo matches it, per `references/stack-selection.md`, and park with `agent:needs-input` if it doesn't.
 - Run every command the way your prompt and the stack's `environment.md` say for workers (for Rails: through the worker prefix, never `exec` into the shared service).
 - Preflight guarantees the quality tools are installed, except any your prompt says the developer skipped for this project: leave those out and report them as skipped in the baseline and the PR. If another tool is missing anyway, park with `agent:needs-input` rather than adding it.
-- Screenshot targets come from your prompt: capture only the ones it lists as ready. Never set a target up or change the opt-out file; the rest get a skip line with the reason your prompt gives.
+- Screenshot targets come from your prompt, each ready or `not ready: <reason>`. Never set a target up or change the opt-out file. A target that isn't ready goes in the plan as a question (fix it before implementation, or exempt it for a reason in "Exemptions" in `references/screenshots.md`); don't decide to skip it yourself.
 - The worker exits when it parks at the plan gate, so the baseline must outlive this run: let it finish before parking, and write its results to `<state dir>/baseline.md`. Run it in the foreground, per "Knowing a run has finished" in `references/quality-gates.md`.
 
 ## Phase 3 — Clarification Q&A
@@ -148,7 +148,7 @@ Work through logic gaps, technical architecture, and order of operations with th
 
 Keep a running **decision log**: a short bullet list of what was decided and why, including any explicit scope calls ("X is out of scope for this ticket"). Its first line is the stack.
 
-If the plan touches the stack's UI paths and a screenshot target is ready, the plan includes a **Screenshots** section: the journey, its data, and the targets, per "The journey, in the plan" in `references/screenshots.md`. It's agreed at this gate with the rest of the plan.
+If the plan touches the stack's UI paths, the plan includes a **Screenshots** section: the journey, its data, the targets, and any exemption with its reason, per "The journey, in the plan" in `references/screenshots.md`. It's agreed at this gate with the rest of the plan.
 
 If the plan touches the stack's web paths, search the web guidance for each piece of UI it builds, and have the plan name the platform feature each one uses and the Baseline target it works to, per "When it's used" in `references/web-guidance.md`. A polyfill or other new dependency a guide suggests is part of the plan, or it isn't added.
 
@@ -171,7 +171,7 @@ Collect the baseline results (should be done or close to it by now) for comparis
 
 **Before anything else in this phase** — not even a test file — settle the branch per `references/git.md`: check the current branch matches `<TICKET-ID>_*` (or `<TICKET-ID>_feedback_*` for a rejected ticket); if not, gate on whether to create it now (off an up-to-date root branch).
 
-**Before the first slice**, if the plan has a Screenshots section, take the **before** screenshots of the branch as it stands, per `references/screenshots.md` and the stack's `environment.md`. Steps the base can't reach yet are recorded as new. Skip this when resuming mid-implementation: they were taken already.
+**Before the first slice**, if the plan has a Screenshots section, take the **before** screenshots of the branch as it stands, per `references/screenshots.md` and the stack's `environment.md`, on every target the plan didn't exempt. Steps the base can't reach yet are recorded as new. If a capture fails, stop here, before any change: in interactive mode, show the developer the failure and wait for a fix or an agreed exemption; in auto mode, park (trigger 11 in `references/escalation.md`). Skip this when resuming mid-implementation, unless the before capture is what you parked on.
 
 This is the core loop, and it must stay small-batch — **never write the whole test suite up front**. For each slice:
 
@@ -209,7 +209,7 @@ Follow `references/quality-gates.md` and the stack's `quality-gates.md` exactly 
 
 **Gate**: report baseline-vs-after plus all findings to the user. If anything needs fixing, loop back into Phase 5 for that fix (small batch, reviewed), then re-run the affected checks — don't re-run everything from scratch unless the fix was broad.
 
-**Once the gate is clean**, if the plan has a Screenshots section, take the **after** screenshots, per `references/screenshots.md`, and show them to the user. A failed capture is a skip line, never a reason to hold the ticket. If a later fix loops back through this phase, take them again.
+**Once the gate is clean**, if the plan has a Screenshots section, take the **after** screenshots, per `references/screenshots.md`, and show them to the user. A failed capture on a target the plan didn't exempt stops the ticket, as for the before capture (trigger 11 in auto mode); the PR never opens with a failed capture in place of an image. If a later fix loops back through this phase, take them again.
 
 **Auto mode:** the gate is a hard stop, with no developer to decide which findings matter:
 
