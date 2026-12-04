@@ -26,7 +26,7 @@ A ticket gets screenshots when its plan touches any of the stack's UI paths. Eve
 A target is skipped only for one of these reasons, and only when the plan says so and the developer approved it at the plan gate:
 
 - the diff touches no UI paths (no Screenshots section at all);
-- the stack's **When not to capture** list covers the change: for React Native, a ticket that needs a new native build, or an app ticket that relies on an endpoint that isn't on staging yet;
+- the stack's **When not to capture** list covers the change: for React Native, an app ticket that relies on an endpoint that isn't on staging yet;
 - the target is opted out for the repo (see [Opting out](#opting-out));
 - `gh` can't attach images on this machine (preflight warns about it), so no PR can carry them until it's upgraded.
 
@@ -58,7 +58,7 @@ Data: an admin, signed in, with two orders (one exported)
 
 - **Step names** are short, lowercase and hyphenated. They name the images and the PR rows.
 - **Data** says what the journey needs to exist. The stack's file says where that data comes from: Rails builds it with factories in the test database; React Native uses what's already on staging.
-- **Targets** lists every target that isn't opted out. A target exempted for this ticket is listed with its reason (`android: exempt, needs a new native build`), so the developer agrees it with the rest of the plan. A target that isn't ready yet is listed as `not ready: <reason>`, flagged in the plan's questions: it has to be fixed before Phase 5, or exempted.
+- **Targets** lists every target that isn't opted out. A target exempted for this ticket is listed with its reason (`android: exempt, endpoint not on staging yet`), so the developer agrees it with the rest of the plan. A target that isn't ready yet is listed as `not ready: <reason>`, flagged in the plan's questions: it has to be fixed before Phase 5, or exempted.
 
 The developer approves the journey at the plan gate with the rest of the plan. In auto mode, it's part of the plan-for-approval comment.
 
@@ -143,4 +143,4 @@ An exempt target, or an upload that failed after the images were captured, is re
 Screenshots skipped (<target>): <reason>
 ```
 
-Use one line per target, with the reason agreed in the plan or given by the developer: `opted out`, `needs a new native build`, `endpoint not on staging yet`, `upload failed`. Leave out `(<target>)` when the reason applies to every target. A ticket whose diff touches no UI paths needs no line at all. A failed capture never becomes a skip line on its own: it parks the ticket (see [When a capture fails](#when-a-capture-fails)).
+Use one line per target, with the reason agreed in the plan or given by the developer: `opted out`, `endpoint not on staging yet`, `upload failed`. Leave out `(<target>)` when the reason applies to every target. A ticket whose diff touches no UI paths needs no line at all. A failed capture never becomes a skip line on its own: it parks the ticket (see [When a capture fails](#when-a-capture-fails)).

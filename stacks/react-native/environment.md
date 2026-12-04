@@ -96,7 +96,7 @@ Install a **development build**: one built with `developmentClient: true`, usual
 
 Sign in to staging, which needs the emulator on screen once: stop the headless one (`adb -s emulator-5580 emu kill`), start it with a window (`emulator -avd Screenshots -port 5580`), start Metro the usual way, open the app, sign in, then close it and start it headless again.
 
-After a new build, install it on both devices: a capture can't run native changes.
+After a new build, install it on both devices: a capture can't run native changes. For a ticket that adds native packages, `rn-native-deps` does the build and both installs (see "Native dependencies" below).
 
 **4. A switch in the app's entry file** (usually `App.tsx`), off unless a capture turns it on. It hides the development build's warning toasts and its floating tools button, which would otherwise appear in screenshots:
 
@@ -209,7 +209,29 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 | 75 | another capture held the device for 15 minutes | `simulator busy` or `emulator busy` |
 | anything else | the flow failed (see `maestro.log`) | `step <n> (<step>) not found` |
 
-When the flow fails, read `maestro.log` and the failure screenshot in the run's folder under `maestro/` (the failure line names it). Fix the journey, not the app, and run it again, once. If it still fails, the capture has failed: stop, per "When a capture fails" in `references/screenshots.md`, naming the step. A sign-in screen in the failure screenshot means `not signed in to staging`; an error screen at launch after a native change on the epic usually means the dev build on the device is out of date.
+When the flow fails, read `maestro.log` and the failure screenshot in the run's folder under `maestro/` (the failure line names it). Fix the journey, not the app, and run it again, once. If it still fails, the capture has failed: stop, per "When a capture fails" in `references/screenshots.md`, naming the step. A sign-in screen in the failure screenshot means `not signed in to staging`; an error screen at launch after a native change on the epic usually means the dev build on the device is out of date: `rn-native-deps <TICKET-ID>`, with no packages, rebuilds and reinstalls it.
+
+## Native dependencies
+
+A package with native code needs a new development build on the screenshot devices before a capture can show it: the build already on them can't load the new native modules. `rn-native-deps`, in this plugin's `bin/`, does the whole round for one ticket. The developer runs it, never a worker:
+
+```bash
+rn-native-deps ENG-123 react-native-pager-view expo-clipboard   # auto mode: the ticket's worktree
+rn-native-deps ~/code/acme/shop-app expo-clipboard              # interactive: a checkout on the ticket branch
+```
+
+1. **Finds the checkout.** A ticket ID means the auto mode worktree, `~/.bishop/projects/<project>/worktrees/<TICKET-ID>`; it refuses while that ticket's worker is running. A path is used as it is, and its branch name gives the ticket ID. Either way it refuses a checkout with uncommitted changes.
+2. **Installs and commits:** `npx expo install <packages>`, which picks the versions the SDK expects, shows the diff, and commits it all as `<TICKET-ID>: Add <packages>`. It doesn't push: the worker pushes with its own commits.
+3. **Stops there when nothing native changed.** It compares the project's native fingerprint (`@expo/fingerprint`, which `expo` ships) before and after the install. A JavaScript-only package leaves it unchanged, and the builds on the devices still work.
+4. **Builds both platforms on EAS**, in parallel, and waits: usually 10–25 minutes. For iOS it uses the `eas.json` profile with `developmentClient: true` and `ios.simulator: true`; for Android, the one with `developmentClient: true`. When there's more than one, name it: `--ios-profile <name>`, `--android-profile <name>`. EAS builds, not local ones, because they're all signed with the same key, so installing one over another keeps the app's data and its staging sign-in.
+5. **Installs each build on its screenshot device**, holding the device's lock (the same one `rn-capture` takes), so it never swaps the app mid-capture. It boots the `Screenshots` simulator, or starts the `Screenshots` emulator headless, if it isn't running. If the Android install fails on the signature, because the app there came from a local build, it uninstalls the app and installs again, then prints how to sign in to staging once more.
+6. **Checks each device** with the readiness check above, then prints a comment to paste into the ticket.
+
+If one platform's build fails, it still installs the other, says which failed, and exits 1. Run it again for that platform with no packages: `rn-native-deps --platform ios ENG-123` builds and installs without installing anything. The same form rebuilds after any other native change, such as the Expo config or its plugins. Its logs and downloads are in `<ticket state dir>/native-deps/` in auto mode, and in `$TMPDIR/<TICKET-ID>/native-deps/` otherwise.
+
+It needs `eas login` once, and the screenshot devices set up as in "Setup" above.
+
+**Interactive mode:** when the plan adds a native package, offer to run `rn-native-deps <checkout> <packages>` for the developer, outside the sandbox, in the background. The before screenshots are taken first, on the build already on the devices.
 
 ## Worker mode (auto mode)
 
@@ -290,7 +312,7 @@ For each target that isn't ready, add `Screenshots: <target> not ready: <reason 
 ### Using it (worker)
 
 - Run each command from the worktree root, with the flags in your prompt.
-- If a ticket's approved plan includes a dependency change, park with `agent:needs-input` before making it: the developer adds the package on the branch (`npx expo install <package>` picks the version the SDK expects) and swaps to `agent:answered`.
+- If a ticket's approved plan includes a dependency change, park with `agent:needs-input` before making it, once the before screenshots are taken. The developer adds the packages on the branch and swaps to `agent:answered`. In the parking comment, give the exact command that does it, with the packages the plan names: `rn-native-deps <TICKET-ID> <package>...` (see "Native dependencies" above). It commits them and, when they're native, puts a new development build on both screenshot devices, so the after capture can run. After resuming, check the commit is on the branch before going on.
 - Leave `ios/` and `android/` alone: they're generated, and gitignored.
 
 ### Cleaning up (orchestrator)
