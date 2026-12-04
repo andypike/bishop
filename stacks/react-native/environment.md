@@ -193,7 +193,7 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
    - **`<port>`**: in interactive mode, 8090, or the next free port, since the developer's own Metro usually has 8081. A worker uses the port in its prompt.
    - **`<device>`**: the `Screenshots` simulator's UDID for `ios`, or `emulator-5580` for `android`. A UDID means iOS; anything else is an adb serial.
    - **`<env file>`**, only when the checkout has no `.env` of its own (a worker's worktree): `rn-capture` copies it in as `.env` for Metro, and deletes it when the capture ends.
-   - **`<media>/before`** or **`<media>/after`**: the images land there with their flow names (`01-orders-ios.png`, `01-orders-android.png`), next to `rn-capture`'s logs (`metro.log`, `maestro.log`, and Maestro's own output under `maestro/`). Only the images are linked from the PR.
+   - **`<media>/before`** or **`<media>/after`**: the images land there with their flow names (`01-orders-ios.png`, `01-orders-android.png`), next to `rn-capture`'s logs (`metro.log`, `maestro.log`, and Maestro's own output under `maestro/`, one folder per run). Each run first deletes the images for its own view, so a capture repeated into the same folder leaves only that run's images for that view; the other view's are kept. Only the images are linked from the PR.
 
    A run takes under a minute, most of it Metro starting and the app settling.
 
@@ -209,7 +209,7 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 | 75 | another capture held the device for 15 minutes | `simulator busy` or `emulator busy` |
 | anything else | the flow failed (see `maestro.log`) | `step <n> (<step>) not found` |
 
-When the flow fails, read `maestro.log` and the failure screenshot under `maestro/`. Fix the journey, not the app, and run it again, once. If it still fails, the capture has failed: stop, per "When a capture fails" in `references/screenshots.md`, naming the step. A sign-in screen in the failure screenshot means `not signed in to staging`; an error screen at launch after a native change on the epic usually means the dev build on the device is out of date.
+When the flow fails, read `maestro.log` and the failure screenshot in the run's folder under `maestro/` (the failure line names it). Fix the journey, not the app, and run it again, once. If it still fails, the capture has failed: stop, per "When a capture fails" in `references/screenshots.md`, naming the step. A sign-in screen in the failure screenshot means `not signed in to staging`; an error screen at launch after a native change on the epic usually means the dev build on the device is out of date.
 
 ## Worker mode (auto mode)
 

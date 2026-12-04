@@ -272,16 +272,25 @@ while [ "$same" -lt 2 ]; do
 done
 rm -f "$out/.frame.png"
 
-# 6. The journey.
-maestro --udid "$device" test --test-output-dir "$out/maestro" \
+# 6. The journey, into a folder of its own, so only this run's screenshots
+#    are copied out. Earlier runs stay under maestro/ for debugging. This
+#    platform's old flat screenshots go first, so a step renamed or removed
+#    since then leaves nothing behind; the other platform's are kept.
+rm -f "$out"/*-"$platform".png
+run_dir="$out/maestro/$(date +%Y-%m-%d_%H%M%S)-$platform"
+rm -rf "$run_dir"
+maestro --udid "$device" test --test-output-dir "$run_dir" \
   -e APP_ID="$app_id" -e VIEW="$platform" "$flow" > "$out/maestro.log" 2>&1
 status=$?
 
-# 7. The screenshots, flat in <out dir>. Failure screenshots stay under maestro/.
-find "$out/maestro" -path "*/takeScreenshot/*" -name "*.png" -exec cp {} "$out/" \;
-ls "$out"/*.png 2>/dev/null | sed 's|.*/||'
+# 7. This run's screenshots, flat in <out dir>, each name printed. Failure
+#    screenshots stay under the run's folder.
+find "$run_dir" -path "*/takeScreenshot/*" -name "*.png" 2>/dev/null | sort |
+  while read -r shot; do
+    cp "$shot" "$out/" && basename "$shot"
+  done
 
 if [ "$status" -ne 0 ]; then
-  log "the flow failed; see $out/maestro.log and the screenshots under $out/maestro"
+  log "the flow failed; see $out/maestro.log and the screenshots under $run_dir"
 fi
 exit "$status"
