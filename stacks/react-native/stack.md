@@ -47,8 +47,9 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
   - `ios`, on an iOS simulator: view `ios`;
   - `android`, on an Android emulator: view `android`.
 - **When not to capture**:
-  - the ticket needs a new build (see "Deployment tasks" above): the development build on the device can't run its native changes;
   - the ticket relies on a backend change that isn't on staging yet: the screens would show errors, not the change.
+
+  A ticket that needs a new build is still captured: the before capture runs on the build already on the devices, and `rn-native-deps` puts the new one there before the after capture (see "Native dependencies" in [`environment.md`](./environment.md)).
 
   A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there.
 

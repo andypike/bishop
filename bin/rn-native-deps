@@ -1,0 +1,432 @@
+#!/usr/bin/env bash
+# Adds native packages to a React Native ticket and puts a matching
+# development build on the screenshot devices: installs the packages in the
+# ticket's checkout and commits them, then, if the app's native fingerprint
+# changed, builds both platforms on EAS in parallel and installs each build on
+# its screenshot device (the `Screenshots` simulator, emulator-5580), under the
+# same device lock as rn-capture. Prints a comment to paste into the ticket.
+#
+# <ticket> is an auto mode ticket ID (PL-32): the worktree is found under
+# ~/.bishop/projects/*/worktrees/<ticket>, and the script refuses while that
+# ticket's worker is running. Or it's the path to a checkout (interactive
+# mode), whose branch name starts with the ticket ID.
+#
+# With no packages, it skips the install and builds and installs straight
+# away: for a native change that isn't a package, or to retry after a build
+# failed.
+#
+# Usage: rn-native-deps [options] <ticket ID | checkout> [<package>...]
+#   --platform ios|android     only this platform (default: both)
+#   --ios-profile <name>       EAS profile for the iOS simulator build
+#   --android-profile <name>   EAS profile for the Android build
+#
+# See "Native dependencies" in stacks/react-native/environment.md.
+set -uo pipefail
+
+usage() {
+  echo "usage: rn-native-deps [--platform ios|android] [--ios-profile <name>] [--android-profile <name>] <ticket ID | checkout> [<package>...]" >&2
+  exit 64
+}
+
+platforms="ios android"
+ios_profile=""
+android_profile=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --platform)
+      [ $# -ge 2 ] && { [ "$2" = ios ] || [ "$2" = android ]; } || usage
+      platforms=$2; shift 2 ;;
+    --ios-profile) [ $# -ge 2 ] || usage; ios_profile=$2; shift 2 ;;
+    --android-profile) [ $# -ge 2 ] || usage; android_profile=$2; shift 2 ;;
+    --) shift; break ;;
+    -*) usage ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || usage
+target=$1
+shift
+packages=("$@")
+
+lock_wait=${RN_NATIVE_DEPS_LOCK_WAIT:-900}  # seconds to wait for a capture to finish with a device
+boot_wait=${RN_NATIVE_DEPS_BOOT_WAIT:-180}  # seconds to wait for the emulator to boot
+android_serial=emulator-5580
+
+log() { echo "rn-native-deps: $*" >&2; }
+say() { echo "$*" >&2; }
+
+has() { case " $platforms " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
+lock_dir=""
+cleanup() {
+  [ -n "$lock_dir" ] && rm -rf "$lock_dir"
+  local pid
+  for pid in $(jobs -p); do kill "$pid" 2>/dev/null; done
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# --- 1. The checkout ----------------------------------------------------------
+
+if [ -d "$target" ]; then
+  worktree=$(cd "$target" && pwd)
+  branch=$(git -C "$worktree" branch --show-current 2>/dev/null)
+  if [[ ! "$branch" =~ ^([A-Z][A-Z0-9]*-[0-9]+) ]]; then
+    log "$worktree is on '${branch:-no branch}', not a ticket branch (<TICKET-ID>_<summary>)"
+    exit 65
+  fi
+  ticket=${BASH_REMATCH[1]}
+  work_dir="${TMPDIR:-/tmp}/$ticket/native-deps"
+else
+  ticket=$target
+  matches=()
+  for dir in "$HOME"/.bishop/projects/*/"$ticket"; do
+    [ -f "$dir/worker.md" ] && matches+=("$dir")
+  done
+  if [ ${#matches[@]} -eq 0 ]; then
+    log "no worker for $ticket under ~/.bishop/projects; for an interactive checkout, pass its path"
+    exit 66
+  fi
+  if [ ${#matches[@]} -gt 1 ]; then
+    log "$ticket is in more than one project: ${matches[*]}"
+    exit 65
+  fi
+  state_dir=${matches[0]}
+  worktree="$(dirname "$state_dir")/worktrees/$ticket"
+  [ -d "$worktree" ] || { log "no worktree at $worktree"; exit 66; }
+  pid=$(cat "$state_dir/pid" 2>/dev/null)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    log "$ticket's worker is running (pid $pid): wait until it parks, then run this again"
+    exit 75
+  fi
+  branch=$(git -C "$worktree" branch --show-current)
+  work_dir="$state_dir/native-deps"
+fi
+
+if [ -n "$(git -C "$worktree" status --porcelain)" ]; then
+  log "$worktree has uncommitted changes: commit or stash them first"
+  git -C "$worktree" status --short >&2
+  exit 65
+fi
+mkdir -p "$work_dir"
+
+# The app's IDs on each platform, from the Expo config.
+config=$(cd "$worktree" && npx expo config --type public --json 2>"$work_dir/config.log")
+read -r ios_id android_id < <(printf '%s' "$config" | node -e '
+  let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
+    try { const c = JSON.parse(s); console.log(c.ios?.bundleIdentifier || "-", c.android?.package || "-") }
+    catch { console.log("") }
+  })')
+if [ -z "$ios_id" ]; then
+  log "couldn't read the app's config with 'npx expo config': see $work_dir/config.log"
+  exit 65
+fi
+if has ios && [ "$ios_id" = - ]; then log "the Expo config has no ios.bundleIdentifier"; exit 65; fi
+if has android && [ "$android_id" = - ]; then log "the Expo config has no android.package"; exit 65; fi
+
+# The project's native fingerprint, from the @expo/fingerprint that expo uses.
+fingerprint() {
+  (cd "$worktree" && node -e '
+    const expo = require.resolve("expo/package.json")
+    const fp = require(require.resolve("@expo/fingerprint", { paths: [expo] }))
+    fp.createProjectHashAsync(process.cwd()).then(h => console.log(h), () => process.exit(1))
+  ' 2>/dev/null)
+}
+
+# --- 2. Install and commit ----------------------------------------------------
+
+if [ ${#packages[@]} -gt 0 ]; then
+  before=$(fingerprint)
+  say "Installing ${packages[*]} in $worktree"
+  if ! (cd "$worktree" && npx expo install "${packages[@]}"); then
+    log "npx expo install failed; nothing committed"
+    git -C "$worktree" status --short >&2
+    exit 70
+  fi
+  if [ -z "$(git -C "$worktree" status --porcelain)" ]; then
+    log "the install changed nothing: are the packages already there?"
+    exit 65
+  fi
+  say ""
+  git -C "$worktree" --no-pager diff --stat >&2
+  git -C "$worktree" --no-pager diff -- package.json 'app.json' 'app.config.*' >&2
+  git -C "$worktree" add -A
+  git -C "$worktree" commit -q -m "$ticket: Add ${packages[*]}" || { log "the commit failed"; exit 70; }
+  sha=$(git -C "$worktree" rev-parse --short HEAD)
+  say ""
+  say "Committed $sha on $branch: $ticket: Add ${packages[*]}"
+
+  # 3. No native change, no build.
+  after=$(fingerprint)
+  if [ -n "$before" ] && [ "$before" = "$after" ]; then
+    say ""
+    say "The native fingerprint didn't change: the development builds on the devices still work. No build needed."
+    say ""
+    say "Comment for the ticket:"
+    say ""
+    echo "Dependencies committed on \`$branch\` at \`$sha\` (${packages[*]}). They're JavaScript only, so the development builds on the screenshot devices still work."
+    exit 0
+  fi
+  [ -z "$before" ] && log "couldn't work out the native fingerprint; building to be safe"
+else
+  sha=$(git -C "$worktree" rev-parse --short HEAD)
+fi
+
+# --- 4. Build on EAS ----------------------------------------------------------
+
+if command -v eas >/dev/null 2>&1; then eas=(eas); else eas=(npx -y eas-cli); fi
+if ! (cd "$worktree" && "${eas[@]}" whoami >/dev/null 2>&1); then
+  log "not signed in to EAS: run 'eas login', then run this again with no packages to build"
+  exit 69
+fi
+[ -f "$worktree/eas.json" ] || { log "no eas.json in $worktree"; exit 66; }
+
+# The development-client profile for a platform; iOS needs a simulator build.
+# Prints the name, or every candidate on stderr when it can't choose one.
+find_profile() {
+  node -e '
+    const platform = process.argv[2]
+    const profiles = require(process.argv[1]).build || {}
+    const resolve = (name, seen = []) => {
+      const p = profiles[name] || {}
+      if (!p.extends || seen.includes(name)) return p
+      const base = resolve(p.extends, [...seen, name])
+      return { ...base, ...p, ios: { ...base.ios, ...p.ios }, android: { ...base.android, ...p.android } }
+    }
+    const all = Object.keys(profiles).map(n => [n, resolve(n)]).filter(([, p]) => p.developmentClient)
+    let found = platform === "ios" ? all.filter(([, p]) => p.ios?.simulator) : all
+    if (platform === "android" && found.length > 1) {
+      const device = found.filter(([, p]) => !p.ios?.simulator)
+      if (device.length) found = device
+    }
+    if (found.length === 1) console.log(found[0][0])
+    else console.error(found.map(([n]) => n).join(", ") || "none")
+  ' "$worktree/eas.json" "$1"
+}
+
+for platform in $platforms; do
+  var=${platform}_profile
+  if [ -z "${!var}" ]; then
+    profile=$(find_profile "$platform" 2>"$work_dir/profile.err")
+    if [ -z "$profile" ]; then
+      want="developmentClient: true"
+      [ "$platform" = ios ] && want="$want and ios.simulator: true"
+      log "no single EAS profile with $want in eas.json (found: $(cat "$work_dir/profile.err")): pass --$platform-profile <name>"
+      exit 65
+    fi
+    printf -v "$var" '%s' "$profile"
+  fi
+done
+rm -f "$work_dir/profile.err"
+
+build_pids=()
+for platform in $platforms; do
+  var=${platform}_profile
+  say "Building $platform on EAS with profile ${!var} (usually 10-25 minutes; log in $work_dir/eas-$platform.log)"
+  (cd "$worktree" && exec "${eas[@]}" build --platform "$platform" --profile "${!var}" \
+    --non-interactive --wait --json) > "$work_dir/eas-$platform.json" 2> "$work_dir/eas-$platform.log" &
+  build_pids+=($!)
+done
+
+# The artifact's URL from `eas build --json`: an array with one build.
+artifact_url() {
+  node -e '
+    try {
+      const b = [].concat(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")))[0] || {}
+      if (b.status && b.status !== "FINISHED") process.exit(1)
+      const url = b.artifacts?.buildUrl || b.artifacts?.applicationArchiveUrl
+      if (!url) process.exit(1)
+      console.log(url)
+    } catch { process.exit(1) }
+  ' "$1"
+}
+
+i=0
+built=""
+failed=""
+for platform in $platforms; do
+  wait "${build_pids[$i]}"
+  i=$((i + 1))
+  if url=$(artifact_url "$work_dir/eas-$platform.json"); then
+    printf -v "${platform}_url" '%s' "$url"
+    built="$built $platform"
+  else
+    log "the $platform build failed: see $work_dir/eas-$platform.log"
+    failed="$failed $platform"
+  fi
+done
+
+# --- 5. Install on the screenshot devices -------------------------------------
+
+lock() {
+  local dir="$HOME/.bishop/locks/device-$1" waited=0 owner
+  mkdir -p "$HOME/.bishop/locks"
+  until mkdir "$dir" 2>/dev/null; do
+    owner=$(cat "$dir/pid" 2>/dev/null)
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$dir"
+      continue
+    fi
+    if [ "$waited" -eq 0 ]; then say "Waiting for the capture on $1 to finish"; fi
+    if [ "$waited" -ge "$lock_wait" ]; then
+      log "$1 still locked by ${owner:-another capture} after ${lock_wait}s"
+      return 1
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  echo $$ > "$dir/pid"
+  lock_dir=$dir
+}
+
+unlock() { rm -rf "$lock_dir"; lock_dir=""; }
+
+install_ios() {
+  local udid app
+  udid=$(xcrun simctl list devices -j | node -e '
+    let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
+      const d = Object.values(JSON.parse(s).devices).flat().find(d => d.name === "Screenshots" && d.isAvailable)
+      console.log(d ? d.udid : "")
+    })')
+  if [ -z "$udid" ]; then
+    log "no simulator named Screenshots: set it up per \"Screenshots\" in stacks/react-native/environment.md"
+    return 1
+  fi
+  say "Downloading the iOS build"
+  rm -rf "$work_dir/ios" && mkdir -p "$work_dir/ios"
+  if ! curl -fsSL "$ios_url" -o "$work_dir/ios/build.tar.gz" ||
+     ! tar -xzf "$work_dir/ios/build.tar.gz" -C "$work_dir/ios"; then
+    log "couldn't download or unpack $ios_url"
+    return 1
+  fi
+  app=$(find "$work_dir/ios" -maxdepth 3 -name "*.app" -type d | head -1)
+  [ -n "$app" ] || { log "no .app in the iOS build"; return 1; }
+
+  lock "$udid" || return 1
+  xcrun simctl boot "$udid" >/dev/null 2>&1   # already booted is fine
+  # Installing over the app keeps its data, so the staging sign-in survives.
+  if ! xcrun simctl install "$udid" "$app"; then
+    unlock
+    log "couldn't install the build on the Screenshots simulator"
+    return 1
+  fi
+  unlock
+  if ! xcrun simctl get_app_container "$udid" "$ios_id" >/dev/null 2>&1; then
+    log "the build isn't on the Screenshots simulator after installing it"
+    return 1
+  fi
+  say "Installed on the Screenshots simulator ($udid)"
+}
+
+android_booted() {
+  [ "$(adb -s "$android_serial" get-state 2>/dev/null)" = device ] &&
+    [ "$(adb -s "$android_serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]
+}
+
+install_android() {
+  local apk="$work_dir/android/build.apk" out waited=0
+  command -v adb >/dev/null 2>&1 || PATH="$PATH:${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools"
+  command -v emulator >/dev/null 2>&1 || PATH="$PATH:${ANDROID_HOME:-$HOME/Library/Android/sdk}/emulator"
+  say "Downloading the Android build"
+  mkdir -p "$work_dir/android"
+  if ! curl -fsSL "$android_url" -o "$apk"; then
+    log "couldn't download $android_url"
+    return 1
+  fi
+
+  if ! android_booted; then
+    if ! emulator -list-avds 2>/dev/null | grep -qx Screenshots; then
+      log "no emulator named Screenshots: set it up per \"Screenshots\" in stacks/react-native/environment.md"
+      return 1
+    fi
+    if [ "$(adb -s "$android_serial" get-state 2>/dev/null)" != device ]; then
+      say "Starting the Screenshots emulator, headless"
+      nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim > /dev/null 2>&1 &
+      disown
+    fi
+    until android_booted; do
+      if [ "$waited" -ge "$boot_wait" ]; then
+        log "$android_serial didn't boot within ${boot_wait}s"
+        return 1
+      fi
+      sleep 5
+      waited=$((waited + 5))
+    done
+  fi
+
+  lock "$android_serial" || return 1
+  out=$(adb -s "$android_serial" install -r "$apk" 2>&1)
+  if [[ "$out" == *INSTALL_FAILED_UPDATE_INCOMPATIBLE* ]]; then
+    # The app there was signed with another key (a local build, say): only a
+    # fresh install works, and it loses the app's data.
+    say "The app on $android_serial has another signature: reinstalling it, which signs it out of staging"
+    adb -s "$android_serial" uninstall "$android_id" >/dev/null 2>&1
+    out=$(adb -s "$android_serial" install "$apk" 2>&1)
+    signed_out=1
+  fi
+  unlock
+  if [[ "$out" != *Success* ]]; then
+    log "couldn't install the build on $android_serial: $(printf '%s' "$out" | tail -1)"
+    return 1
+  fi
+  if [ "$(adb -s "$android_serial" shell dumpsys package "$android_id" 2>/dev/null | grep -c devlauncher)" -eq 0 ]; then
+    log "the app on $android_serial isn't a development build after installing it: is ${android_profile} a developmentClient profile?"
+    return 1
+  fi
+  say "Installed on the Screenshots emulator ($android_serial)"
+}
+
+signed_out=""
+installed=""
+for platform in $built; do
+  if "install_$platform"; then
+    installed="$installed $platform"
+  else
+    failed="$failed $platform"
+  fi
+done
+
+# --- 6. Report ----------------------------------------------------------------
+
+name() { [ "$1" = ios ] && echo "the iOS simulator" || echo "the Android emulator"; }
+list() {
+  local p out=""
+  for p in $1; do out="${out:+$out and }$(name "$p")"; done
+  echo "$out"
+}
+
+if [ -n "$signed_out" ]; then
+  say ""
+  say "The Android app was reinstalled, so it's signed out of staging. To sign in again:"
+  say "  1. adb -s $android_serial emu kill"
+  say "  2. emulator -avd Screenshots -port 5580 &"
+  say "  3. adb -s $android_serial reverse tcp:8081 tcp:8081"
+  say "  4. (cd $worktree && npx expo start --dev-client), then open the app on the emulator and sign in"
+  say "  5. Stop Metro, close the emulator, and start it headless again:"
+  say "     nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim > /dev/null 2>&1 &"
+fi
+
+say ""
+say "Comment for the ticket:"
+say ""
+if [ ${#packages[@]} -gt 0 ]; then
+  comment="Dependencies committed on \`$branch\` at \`$sha\` (${packages[*]})."
+else
+  comment="Built \`$branch\` at \`$sha\`."
+fi
+if [ -n "$installed" ]; then
+  comment="$comment New development build installed on $(list "$installed")."
+fi
+if [ -n "$failed" ]; then
+  comment="$comment The build for $(list "$failed") isn't installed yet."
+fi
+echo "$comment"
+
+if [ -n "$failed" ]; then
+  say ""
+  retry="rn-native-deps $target"
+  [ "$(echo $failed)" = "ios android" ] || retry="rn-native-deps --platform $(echo $failed) $target"
+  log "not finished for$failed. Fix it, then run '$retry' to build and install again"
+  exit 1
+fi
+exit 0
