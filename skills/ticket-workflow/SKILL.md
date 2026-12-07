@@ -255,6 +255,6 @@ If the ticket has deployment tasks and a feature document, offer to add them to 
 **Auto mode:**
 
 1. Check `<state dir>/deployment-tasks.md` against the diff, per "Deployment tasks" in the stack's `stack.md` (for Rails: every migration and new rake task in it is listed), and the file says `None` if there are none. Never edit the feature document — the orchestrator adds the list there when the PR merges.
-2. Push the branch and open the PR against the epic branch, per `references/git.md`, attaching the screenshots. The PR body carries the same record as the final comment, plus every assumption from the ticket.
+2. Push the branch and open the PR against the epic branch, per `references/git.md`, attaching the screenshots. Every `git push` and `gh` command starts with `git` or `gh` and runs alone, with absolute paths: a `cd … &&` in front makes it run sandboxed, and GitHub refuses it. The PR body carries the same record as the final comment, plus every assumption from the ticket.
 3. Post the final comment under a `**🤖 Agent — Complete**` heading, with the PR link at the top.
 4. Swap the label to `agent:pr-open` and exit. Linear moves the ticket to In Review when the PR opens; the orchestrator posts token usage after this run ends.

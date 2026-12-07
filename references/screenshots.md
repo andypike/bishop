@@ -113,7 +113,7 @@ The PR body's `## Screenshots` section is a table, with a row for each captured 
 Screenshots skipped (android): no emulator found.
 ```
 
-`<media>` is the media folder's absolute path. Pass every linked file to `gh pr create` with `--attach <file>`, once per file. gh uploads each one and swaps its local path in the body for a GitHub URL, which only people with access to the repo can open. One command takes up to 50 files, each up to 10MB.
+`<media>` is the media folder's absolute path. Pass every linked file to `gh pr create` with `--attach <file>`, once per file, by its absolute path. Don't `cd` into the media folder to shorten the paths: a command that doesn't start with `gh` runs sandboxed and can't reach GitHub (see "Pushing" in `references/git.md`). gh uploads each one and swaps its local path in the body for a GitHub URL, which only people with access to the repo can open. One command takes up to 50 files, each up to 10MB.
 
 **If uploading fails partway**, gh still creates the PR, exits with an error, and prints the PR's URL. **Never create the PR again.** Take its number from the URL and finish with:
 
