@@ -99,7 +99,12 @@ Push only the ticket branch, and only forward:
 git push -u origin <ticket-branch>
 ```
 
-Run it exactly like that: **alone**, with no pipe, redirect, or `&&`. `git push`, `git fetch`, and `gh` reach GitHub only because the sandbox exempts commands that *start* with them; `git push … | tail` no longer matches, runs sandboxed, and fails with "Broken pipe". The same applies to every `gh` command below.
+Run it exactly like that: **alone**, as the whole command. `git push`, `git fetch`, `git merge` and `gh` reach GitHub only because the sandbox exempts commands that *start* with them. Anything else in the command breaks that match, so it runs sandboxed and GitHub refuses it:
+
+- Nothing before it: no `cd <dir> &&`, no `VAR=value`, no `;`. `cd media && gh pr create …` fails with `Post "https://api.github.com/graphql": user denied`.
+- Nothing after it: no pipe, redirect or `&&`. `git push … | tail` fails with "Broken pipe".
+
+If a command needs files from another folder, give their absolute paths instead of changing into that folder. The same applies to every `gh` command below.
 
 The epic, root, and every other branch are read-only to this workflow. If a push is rejected, stop — interactive mode asks the developer; auto mode parks with `agent:needs-input`.
 
@@ -132,9 +137,9 @@ Write the body to a file (auto mode: `<state dir>/pr-body.md`; interactive: unde
 gh pr create --base <epic-branch> --head <ticket-branch> --title "<TICKET-ID>: <ticket title>" --body-file <body file>
 ```
 
-Run it alone, as with `git push` above.
+Run it alone, as with `git push` above: the command starts with `gh`, never with `cd`.
 
-**With screenshots**, add `--attach <file>` for each image the body links, before and after alike, per "Uploading" in `references/screenshots.md`. gh uploads them and swaps the local paths for GitHub URLs. If an upload fails, gh still creates the PR, exits with an error and prints its URL. **Never run `gh pr create` again**: finish with `gh pr edit <number> --body-file <body file> --attach <file> …`. If that fails too, replace the table with `Screenshots skipped: upload failed` and update the body without attachments.
+**With screenshots**, add `--attach <absolute path>` for each image the body links, before and after alike, per "Uploading" in `references/screenshots.md`. gh uploads them and swaps the local paths for GitHub URLs. If an upload fails, gh still creates the PR, exits with an error and prints its URL. **Never run `gh pr create` again**: finish with `gh pr edit <number> --body-file <body file> --attach <file> …`. If that fails too, replace the table with `Screenshots skipped: upload failed` and update the body without attachments.
 
 PR body template:
 
