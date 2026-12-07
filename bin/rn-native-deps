@@ -133,7 +133,63 @@ fingerprint() {
   ' 2>/dev/null)
 }
 
-# --- 2. Install and commit ----------------------------------------------------
+# --- 2. EAS profiles -----------------------------------------------------------
+# Chosen before anything is installed, so an eas.json the script can't read
+# stops it here rather than after the commit.
+
+[ -f "$worktree/eas.json" ] || { log "no eas.json in $worktree"; exit 66; }
+
+# The development-client profile for a platform; iOS needs a simulator build.
+# When several iOS profiles fit, it takes the one whose env matches the Android
+# profile's (named as the second argument), so both builds talk to the same
+# backend. Prints the name, or every candidate on stderr when it can't choose.
+find_profile() {
+  node -e '
+    const [file, platform, match] = process.argv.slice(1)
+    const profiles = require(file).build || {}
+    // Profiles extend each other the way EAS merges them: env and the
+    // platform blocks merge key by key, everything else is overridden.
+    const resolve = (name, seen = []) => {
+      const p = profiles[name] || {}
+      if (!p.extends || seen.includes(name)) return p
+      const base = resolve(p.extends, [...seen, name])
+      return { ...base, ...p, env: { ...base.env, ...p.env },
+        ios: { ...base.ios, ...p.ios }, android: { ...base.android, ...p.android } }
+    }
+    const env = p => JSON.stringify(Object.entries(p.env || {}).sort())
+    const all = Object.keys(profiles).map(n => [n, resolve(n)]).filter(([, p]) => p.developmentClient)
+    let found = platform === "ios" ? all.filter(([, p]) => p.ios?.simulator) : all
+    if (platform === "android" && found.length > 1) {
+      const device = found.filter(([, p]) => !p.ios?.simulator)
+      if (device.length) found = device
+    }
+    if (platform === "ios" && found.length > 1 && profiles[match]) {
+      const same = found.filter(([, p]) => env(p) === env(resolve(match)))
+      if (same.length) found = same
+    }
+    if (found.length === 1) console.log(found[0][0])
+    else console.error(found.map(([n]) => n).join(", ") || "none")
+  ' "$worktree/eas.json" "$@"
+}
+
+# Android first: its profile breaks a tie between iOS simulator profiles, even
+# when only iOS is being built.
+for platform in android ios; do
+  var=${platform}_profile
+  [ -n "${!var}" ] && continue
+  profile=$(find_profile "$platform" "$android_profile" 2>"$work_dir/profile.err")
+  if [ -n "$profile" ]; then
+    printf -v "$var" '%s' "$profile"
+  elif has "$platform"; then
+    want="developmentClient: true"
+    [ "$platform" = ios ] && want="$want and ios.simulator: true"
+    log "no single EAS profile with $want in eas.json (found: $(cat "$work_dir/profile.err")): pass --$platform-profile <name>"
+    exit 65
+  fi
+done
+rm -f "$work_dir/profile.err"
+
+# --- 3. Install and commit ----------------------------------------------------
 
 if [ ${#packages[@]} -gt 0 ]; then
   before=$(fingerprint)
@@ -156,7 +212,7 @@ if [ ${#packages[@]} -gt 0 ]; then
   say ""
   say "Committed $sha on $branch: $ticket: Add ${packages[*]}"
 
-  # 3. No native change, no build.
+  # No native change, no build.
   after=$(fingerprint)
   if [ -n "$before" ] && [ "$before" = "$after" ]; then
     say ""
@@ -179,45 +235,6 @@ if ! (cd "$worktree" && "${eas[@]}" whoami >/dev/null 2>&1); then
   log "not signed in to EAS: run 'eas login', then run this again with no packages to build"
   exit 69
 fi
-[ -f "$worktree/eas.json" ] || { log "no eas.json in $worktree"; exit 66; }
-
-# The development-client profile for a platform; iOS needs a simulator build.
-# Prints the name, or every candidate on stderr when it can't choose one.
-find_profile() {
-  node -e '
-    const platform = process.argv[2]
-    const profiles = require(process.argv[1]).build || {}
-    const resolve = (name, seen = []) => {
-      const p = profiles[name] || {}
-      if (!p.extends || seen.includes(name)) return p
-      const base = resolve(p.extends, [...seen, name])
-      return { ...base, ...p, ios: { ...base.ios, ...p.ios }, android: { ...base.android, ...p.android } }
-    }
-    const all = Object.keys(profiles).map(n => [n, resolve(n)]).filter(([, p]) => p.developmentClient)
-    let found = platform === "ios" ? all.filter(([, p]) => p.ios?.simulator) : all
-    if (platform === "android" && found.length > 1) {
-      const device = found.filter(([, p]) => !p.ios?.simulator)
-      if (device.length) found = device
-    }
-    if (found.length === 1) console.log(found[0][0])
-    else console.error(found.map(([n]) => n).join(", ") || "none")
-  ' "$worktree/eas.json" "$1"
-}
-
-for platform in $platforms; do
-  var=${platform}_profile
-  if [ -z "${!var}" ]; then
-    profile=$(find_profile "$platform" 2>"$work_dir/profile.err")
-    if [ -z "$profile" ]; then
-      want="developmentClient: true"
-      [ "$platform" = ios ] && want="$want and ios.simulator: true"
-      log "no single EAS profile with $want in eas.json (found: $(cat "$work_dir/profile.err")): pass --$platform-profile <name>"
-      exit 65
-    fi
-    printf -v "$var" '%s' "$profile"
-  fi
-done
-rm -f "$work_dir/profile.err"
 
 build_pids=()
 for platform in $platforms; do
