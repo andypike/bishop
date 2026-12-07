@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Captures React Native screenshots for one journey, on an iOS simulator or an
-# Android emulator: takes the device's lock, starts Metro from the worktree on
-# the given port, fixes the status bar, checks the device's screen is
-# updating, launches the development build on this Metro and waits for its
+# Android emulator: takes the device's lock, boots the device headless if it's
+# shut down, starts Metro from the worktree on the given port, fixes the status
+# bar, checks the device's screen is updating, launches the development build on this Metro and waits for its
 # screen to settle, runs the Maestro flow, copies its screenshots into
 # <out dir>, then stops Metro and releases the lock, even when something fails.
 #
@@ -38,6 +38,8 @@ env_file=${6:-}
 lock_wait=${RN_CAPTURE_LOCK_WAIT:-900}      # seconds to wait for another capture to finish
 metro_wait=${RN_CAPTURE_METRO_WAIT:-180}    # seconds to wait for Metro to start
 settle_wait=${RN_CAPTURE_SETTLE_WAIT:-120}  # seconds to wait for the launched app's screen to settle
+boot_wait=${RN_CAPTURE_BOOT_WAIT:-180}      # seconds to wait for a shut-down device to boot
+avd=${RN_CAPTURE_AVD:-Screenshots}          # the AVD to start for an emulator-<port> serial
 
 if [[ "$device" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
   platform=ios
@@ -78,6 +80,35 @@ device_ready() {
     [ "$(adb_ get-state 2>/dev/null)" = device ] &&
       [ "$(adb_ shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]
   fi
+}
+
+# Starts a device that exists but is shut down, headless, and waits until it's
+# ready. Quitting the Simulator app shuts its simulators down, and closing an
+# emulator's window stops it, so a device kept for screenshots is often found
+# this way. An Android serial must be emulator-<port>, which gives the port to
+# start $avd on.
+boot_device() {
+  local waited=0
+  if [ "$platform" = ios ]; then
+    xcrun simctl list devices | grep -q "$device" || { log "there's no simulator $device"; return 1; }
+    xcrun simctl boot "$device" >/dev/null 2>&1
+  else
+    [[ "$device" =~ ^emulator-([0-9]+)$ ]] || { log "$device isn't an emulator-<port> serial, so it can't be started"; return 1; }
+    command -v emulator >/dev/null 2>&1 || PATH="$PATH:${ANDROID_HOME:-$HOME/Library/Android/sdk}/emulator"
+    emulator -list-avds 2>/dev/null | grep -qx "$avd" || { log "there's no AVD named $avd"; return 1; }
+    nohup emulator -avd "$avd" -port "${BASH_REMATCH[1]}" -no-window -no-audio -no-boot-anim >/dev/null 2>&1 &
+  fi
+  until device_ready; do
+    if [ "$waited" -ge "$boot_wait" ]; then
+      log "$name didn't boot within ${boot_wait}s"
+      return 1
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  # Booted isn't the same as ready: wait for the home screen.
+  [ "$platform" = ios ] && xcrun simctl bootstatus "$device" -b >/dev/null 2>&1
+  return 0
 }
 
 # A release build runs only its own bundle, whatever Metro serves.
@@ -200,10 +231,14 @@ done
 echo $$ > "$lock_dir/pid"
 have_lock=1
 
-# 2. The device is booted, with a development build of the app on it.
+# 2. The device is booted (started headless if it's shut down), with a
+#    development build of the app on it.
 if ! device_ready; then
-  log "$name isn't booted"
-  exit 69
+  log "$name isn't booted: starting it headless"
+  if ! boot_device; then
+    log "$name isn't booted, and couldn't be started"
+    exit 69
+  fi
 fi
 if ! is_development_build; then
   log "$app_id on $name isn't a development build (or isn't installed)"
@@ -237,20 +272,35 @@ done
 
 # 4. The screen is updating. A simulator whose window is open but hidden can
 #    stop drawing, and screenshots then show an old frame: change the status
-#    bar's clock and check the screenshot changes with it.
-status_bar 940
-sleep 1
-before=$(frame)
-status_bar 941
-sleep 1
-if [ "$before" = "$(frame)" ]; then
+#    bar's clock and check the screenshot changes with it. A busy machine can
+#    be slow to redraw, so it tries four times, waiting longer each time
+#    (20 seconds at most), before it gives up. It always ends on 9:41, the
+#    clock the screenshots show. The two frames of the last try are kept when
+#    it gives up, so the failure can be checked.
+updating=""
+for attempt in 1 2 3 4; do
+  status_bar "92$attempt"
+  sleep "$attempt"
+  before=$(frame)
+  cp "$out/.frame.png" "$out/screen-check-1.png" 2>/dev/null
+  status_bar 941
+  sleep "$attempt"
+  after=$(frame)
+  cp "$out/.frame.png" "$out/screen-check-2.png" 2>/dev/null
+  if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+    updating=1
+    break
+  fi
+done
+if [ -z "$updating" ]; then
   if [ "$platform" = ios ]; then
-    log "the simulator's screen isn't updating: keep its Simulator window visible, or quit the Simulator app and boot it headless (xcrun simctl boot $device)"
+    log "the simulator's screen isn't updating (the clock didn't change in 4 tries; see screen-check-1.png and screen-check-2.png in $out): its Simulator window is probably open but hidden. Keep the window visible, or quit the Simulator app; that shuts the simulator down, and the next capture boots it again, headless"
   else
-    log "the emulator's screen isn't updating"
+    log "the emulator's screen isn't updating (the clock didn't change in 4 tries; see screen-check-1.png and screen-check-2.png in $out)"
   fi
   exit 71
 fi
+rm -f "$out"/screen-check-*.png
 
 # 5. Launch the development build on this Metro, and wait until its screen
 #    stops changing (three identical screenshots in a row): the accessibility

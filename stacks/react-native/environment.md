@@ -44,9 +44,9 @@ How the `ios` and `android` targets capture a journey, per [`references/screensh
 `rn-capture`, in this plugin's `bin/`, does the running. It's on the Bash tool's `PATH` while the plugin is enabled, so run it by name; workers' settings allow it, outside the sandbox, only by that name. For one journey on one device, it:
 
 1. takes the device's lock, so captures on it never overlap (it waits up to 15 minutes for another one);
-2. checks the device is booted, with a development build of the app on it;
+2. checks the device is booted, with a development build of the app on it. A device that exists but is shut down, it boots headless first: the `Screenshots` simulator by its UDID, or the `Screenshots` AVD on the serial's port (`emulator-5580` → port 5580). It waits up to 3 minutes for that;
 3. starts Metro from the checkout, on the port it's given (on Android, forwarded to the emulator with `adb reverse`);
-4. fixes the status bar at 9:41 with a full battery, and checks the device's screen is updating;
+4. fixes the status bar at 9:41 with a full battery, and checks the device's screen is updating: it changes the clock and checks the screenshot changes with it. A busy machine can be slow to redraw, so it tries four times, waiting longer each time, before it fails;
 5. opens the development build on that Metro, and waits until the screen stops changing;
 6. runs the flow, and copies its screenshots into the output folder;
 7. then, whatever happened, stops Metro, puts the status bar back and releases the lock.
@@ -73,7 +73,7 @@ xcrun simctl create Screenshots "iPhone 17 Pro"   # prints the new simulator's U
 xcrun simctl boot <udid>
 ```
 
-Run it **headless**: booted with `simctl`, without the Simulator app. A Simulator window that's open but hidden behind other windows can stop drawing, and its screenshots then show an old frame; `rn-capture` checks for this and fails. If the Simulator app has to be open, keep the window visible. Quitting the Simulator app shuts down its simulators, so boot this one again afterwards.
+Run it **headless**: booted with `simctl`, without the Simulator app. A Simulator window that's open but hidden behind other windows can stop drawing, and its screenshots then show an old frame; `rn-capture` checks for this and fails. If the Simulator app has to be open, keep the window visible. Quitting the Simulator app shuts down its simulators; the next capture boots this one again, headless.
 
 Install the development build. Copy it from a simulator that already has it, or install it the way the developer usually does (Expo Orbit, or a simulator build from EAS):
 
@@ -141,7 +141,7 @@ The app's IDs are in `npx expo config --type public --json`: `ios.bundleIdentifi
 1. `emulator -list-avds` lists `Screenshots`, and it's running: `adb devices` lists `emulator-5580` as `device`, and `adb -s emulator-5580 emu avd name` prints `Screenshots`.
 2. A development build is installed on it: `adb -s emulator-5580 shell dumpsys package com.example.shop | grep -c devlauncher` prints more than 0.
 
-When a device exists but isn't running, starting it (`xcrun simctl boot <udid>`, or the headless `emulator` command above) is part of setting up, not a project change.
+When a device exists but isn't running, starting it (`xcrun simctl boot <udid>`, or the headless `emulator` command above) is part of setting up, not a project change. `rn-capture` starts it too, so a device that's shut down when a capture runs doesn't stop the capture.
 
 Whether the app is signed in to staging can't be checked in advance. A journey that lands on a sign-in screen fails at its first step: a failed capture, whose parking comment says `not signed in to staging`.
 
@@ -203,9 +203,9 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 | --- | --- | --- |
 | 64, 66 | a wrong argument, or a missing file | fix the command, and run it again |
 | 65 | the Expo config couldn't be read, or has no ID for this platform | `couldn't read the Expo config` |
-| 69 | the device isn't booted, the app on it isn't a development build, or the port is in use | `simulator Screenshots isn't booted`, `emulator Screenshots has no development build`; for the port, try the next one |
+| 69 | the device isn't booted and couldn't be started (it doesn't exist, or didn't boot within 3 minutes), the app on it isn't a development build, or the port is in use | `simulator Screenshots couldn't be started`, `emulator Screenshots has no development build`; for the port, try the next one |
 | 70 | Metro didn't start (see `metro.log`) | `Metro didn't start: <first error in metro.log>` |
-| 71 | the device's screen isn't updating | `the simulator's screen isn't updating` |
+| 71 | the device's screen isn't updating: the clock didn't change in four tries. The two frames of the last try are kept as `screen-check-1.png` and `screen-check-2.png` in the output folder; look at them before reporting | `the simulator's screen isn't updating` |
 | 75 | another capture held the device for 15 minutes | `simulator busy` or `emulator busy` |
 | anything else | the flow failed (see `maestro.log`) | `step <n> (<step>) not found` |
 
