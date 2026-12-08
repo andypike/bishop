@@ -130,7 +130,13 @@ The final comment on the ticket (Phase 8) carries the same table, with the image
 Upload each image through the Linear MCP, **one file at a time**, because each signed URL expires after 60 seconds:
 
 1. `prepare_file_upload` with the file's name, content type (`image/png`) and exact size in bytes.
-2. Upload the file with `curl -X PUT --data-binary @<file>` to the returned URL, sending every returned header exactly as given. A missing or altered header gets a 403.
+2. Upload the file to the returned URL, sending every returned header exactly as given. A missing or altered header gets a 403. Run it in this form, alone:
+
+   ```bash
+   curl -X PUT --data-binary @<absolute path to the file> -H "<header>: <value>" … -sS -o /dev/null -w "%{http_code}" "<upload URL>"
+   ```
+
+   The command must start with `curl -X PUT --data-binary @`, because that's the form auto mode's settings allow. Use the file's absolute path, and put nothing before the command (no `cd … &&`) or after it (no pipes). A `200` means it worked.
 3. Use the returned markdown in the comment.
 
 Upload the next file only once the previous one has finished. Uploads are private to the workspace and its guests. If an upload fails, the comment gets a skip line for it, and the PR keeps its images.

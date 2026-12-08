@@ -97,12 +97,31 @@ It starts the worker in the background with `settings/worker.json`, writes its P
 
 ## Step 2 — Reap
 
-For every ticket folder with a `pid` file, check the process with `kill -0 <pid>`. Still alive: it's running and holds a slot; leave it. Gone: the run has ended — delete `pid`, read the newest `run-<n>.json` (record its `session_id` in `worker.md` if it's the session's first run), read the ticket's current label, and decide which of these happened:
+For every ticket folder with a `pid` file, check the process with `kill -0 <pid>`. Still alive: it's running and holds a slot; leave it, unless it's hung (below). Gone: the run has ended — delete `pid`, read the newest `run-<n>.json` (record its `session_id` in `worker.md` if it's the session's first run), read the ticket's current label, and decide which of these happened:
 
 - **Usage limit** — the run ended in error and its `result` or stderr mentions a usage or rate limit. Not the worker's fault: don't count it as a crash. Pause the project (see [Usage limits](#usage-limits)) and mark the ticket in `worker.md` to resume once the pause ends.
 - **Parked** — the label is `agent:awaiting-approval`, `agent:needs-input`, or `agent:gate-failed`. The worker stopped on purpose; nothing to do until the developer responds.
 - **Finished** — the label is `agent:pr-open`. Mark the ticket finished in `worker.md`. If `worker.md` marks it as resolving conflicts or addressing review feedback, clear that mark instead.
 - **Crashed** — anything else: the label is still `agent:planning` or `agent:working`, or the run JSON is empty or ends in an error. Add one to the crash count in `worker.md`. After the first crash, mark the ticket to resume. After the second, post the error comment and swap the label to `agent:error`; the developer takes it from there.
+
+### Hung workers
+
+Now and then a worker finishes its work (its label set, its last message written) but its `claude -p` process doesn't exit. Its run JSON is only written when the process exits, so the run never ends and the worker keeps its slot. A live worker is **hung** when all of these hold:
+
+- **Its label is one a worker sets when it stops:** `agent:awaiting-approval`, `agent:needs-input`, `agent:gate-failed` or `agent:pr-open`.
+- **Its session has been quiet for 10 minutes:** the session transcript hasn't changed for that long, and its last entry is the worker's closing message, not a tool call waiting for its result.
+  - The transcript is `~/.claude/projects/<dir>/<session ID>.jsonl`. `<dir>` is the worktree's absolute path with every character that isn't a letter, a digit or `-` replaced by `-`.
+  - On a session's first run, `worker.md` has no session ID yet: use the newest `.jsonl` in that folder.
+- **It has no child processes:** `pgrep -P <pid>` prints nothing.
+
+Stop a hung worker with `kill <pid>`, check it has gone, then reap it as above. Two things are different:
+
+- Its run JSON is empty, but that doesn't make it a crash: decide from the label.
+- On a first run, take the session ID from the transcript's file name.
+
+Say in the report that it was stopped, and why.
+
+If any condition doesn't hold, leave the worker running, however quiet it seems. A worker running a long command (mutation testing can take 40 minutes) still has the child process and its `agent:planning` or `agent:working` label. If a worker looks stuck but isn't hung by this test, report what you see and let the developer decide.
 
 ## Step 3 — Clean up
 
