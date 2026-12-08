@@ -101,7 +101,7 @@ For every ticket folder with a `pid` file, check the process with `kill -0 <pid>
 
 - **Usage limit** — the run ended in error and its `result` or stderr mentions a usage or rate limit. Not the worker's fault: don't count it as a crash. Pause the project (see [Usage limits](#usage-limits)) and mark the ticket in `worker.md` to resume once the pause ends.
 - **Parked** — the label is `agent:awaiting-approval`, `agent:needs-input`, or `agent:gate-failed`. The worker stopped on purpose; nothing to do until the developer responds.
-- **Finished** — the label is `agent:pr-open`. Post the token-usage comment (see [Comments](#comments)) and mark the ticket finished in `worker.md`. If `worker.md` marks it as resolving conflicts or addressing review feedback, clear that mark instead: the token comment was posted when the PR first opened.
+- **Finished** — the label is `agent:pr-open`. Mark the ticket finished in `worker.md`. If `worker.md` marks it as resolving conflicts or addressing review feedback, clear that mark instead.
 - **Crashed** — anything else: the label is still `agent:planning` or `agent:working`, or the run JSON is empty or ends in an error. Add one to the crash count in `worker.md`. After the first crash, mark the ticket to resume. After the second, post the error comment and swap the label to `agent:error`; the developer takes it from there.
 
 ## Step 3 — Clean up
@@ -270,7 +270,7 @@ Every worker runs under the developer's Claude account, so running out of usage 
 
 ## Comments
 
-Both comments follow the agent comment style in `references/escalation.md`.
+The error comment follows the agent comment style in `references/escalation.md`.
 
 **Error** — posted with the swap to `agent:error`:
 
@@ -284,17 +284,4 @@ The agent stopped unexpectedly twice on this ticket and won't retry again.
 **Branch** — `<ticket branch>`, in the worktree at `<worktree>`. Logs: `<ticket state dir>`.
 
 Fix what's needed (on the branch, or by commenting), then swap to `agent:answered` to resume.
-```
-
-**Token usage** — posted when a ticket finishes (`agent:pr-open`). A resumed session's run JSON reports **cumulative** usage for the whole session, so the session's totals are its last run's figures, and each run's own share is the difference from the run before it.
-
-```markdown
-**🤖 Agent — Token usage**
-
-| Run | Stage | Output tokens | API list-price equivalent |
-|---|---|---|---|
-| <n> | <what the run did: plan, implementation, …> | <tokens> | $<cost> |
-| **Total** | | **<tokens>** | **$<cost>** |
-
-Model: <model>. Totals also include <n> cache-read tokens, <n> cache-write tokens and <n> uncached input tokens. The cost is an API list-price equivalent, not a bill: runs under a Claude plan count towards its usage limits instead.
 ```
