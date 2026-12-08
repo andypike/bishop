@@ -51,6 +51,7 @@
       "mcp__claude_ai_Figma__download_assets",
       "mcp__claude_ai_Claude_Docs__read",
       "Bash(rn-capture *)",
+      "Bash(curl -X PUT --data-binary @*)",
       "Bash(npx -y modern-web-guidance@latest *)"
     ],
     "deny": [
