@@ -13,12 +13,18 @@ Run every check, then report them all together, so the developer can fix everyth
 
 ## Linear
 
+**BAU projects.** A project with `BAU` as a whole word in its name, in any case, is a BAU project (see "BAU document" in `references/ticket-template.md`). Checks 1, 2 and 8 differ for it, as each says, and it gets one more check after 8.
+
 1. **Project** — the named Linear project exists. Its feature document has an `Epic branch: epic/<name>` line (see `references/ticket-template.md`). ❌ if either is missing: the project needs planning with `feature-planning`.
 
    It also has a `Stacks:` line (see `references/stack-selection.md`). ❌ if a stack it names has no folder in `stacks/`. If there's no `Stacks:` line — a project planned before stacks existed:
    - started in a repo's checkout: detect that repo's stack, announce it, and 🔧 add the line under `Epic branch:`, with the checkout's GitHub repo;
    - started in a client folder: ask the developer which of its repos the project uses, detect each one's stack, and 🔧 add the line once they've confirmed it.
+
+   **BAU project:** instead of a feature document, it has a BAU document with a `Stacks:` line, and no `Epic branch:` line. If it has no BAU document, work out its stacks as for a missing `Stacks:` line above, then 🔧 create the document from the template, with a one-line summary taken from the project's description and an empty **Batches** section. Never ❌ for a missing document.
 2. **Architecture** — the project has an architecture document (see `references/architecture.md`), linked from the feature document, with every section filled in and no placeholder ticket identifiers left in "Introduced by". ❌ if it's missing or incomplete: workers running in parallel need the shared design to build against. The fix is `feature-planning`'s "Adding architecture to an existing project".
+
+   **BAU project:** skipped (✅ not needed). Its tickets are unrelated, so there's no shared design.
 3. **Statuses** — the project's team has Todo, In Progress, In Review, QA, Done, and Rejected. ❌ if any is missing: name it, and say it's added under team settings → Issue statuses & automations.
 4. **Labels** — the team has the `agent` single-select label group with every label in `references/agent-status.md`, and the `stack` single-select group with a `stack:<id>` label for each stack in the `Stacks:` line (see `references/stack-selection.md`). 🔧 Create whatever is missing, with each label's meaning, or its stack's name, as its description.
 5. **GitHub automation** — Linear's GitHub integration is connected for **every** repo in the `Stacks:` line, and the team has PR opened → In Review, and PR merged into `epic/*` → QA. The Linear MCP can't read integration or automation settings, so ask the developer to confirm both, naming each repo, and record the confirmation in the project state. ❌ until confirmed.
@@ -32,6 +38,10 @@ Checks 7–10 run for each repo in the `Stacks:` line, and report under the repo
 
 7. **Repo** — the repo's main checkout is found locally, per "Finding the checkouts" in `references/git.md`, and its `origin` is on GitHub. ❌ if it isn't found: name the repo and its expected `origin`, and say to clone it next to the others in the client folder (or start the orchestrator from the client folder, if it was started inside one repo).
 8. **Epic branch** — `epic/<name>` exists on the repo's `origin`; every repo uses the same name. 🔧 If it doesn't, create it from the repo's up-to-date root branch, per `references/git.md`.
+
+   **BAU project:** if the BAU document has an open batch, its epic branch exists on `origin`, 🔧 creating it if not. With no open batch there's nothing to check yet: the orchestrator opens a batch, and creates its branch, when it first claims a ticket.
+
+   **Previous batch merged** (BAU projects only) — the most recent finished batch's epic has been merged into the root branch: `git -C <checkout> merge-base --is-ancestor origin/<batch epic> origin/<root branch>`, after fetching both. ⚠️ if it hasn't: the next batch starts from the root branch, so it won't include that batch's work, and the two may conflict when both are merged. Name the branch, and suggest merging it first. Skip the check while a batch is open.
 9. **Push access** — `gh auth status` succeeds, and `gh repo view <owner/repo> --json viewerPermission` reports `WRITE`, `MAINTAIN`, or `ADMIN`. ❌ otherwise.
 10. **Branch clean-up** — `gh repo view <owner/repo> --json deleteBranchOnMerge`. ⚠️ if off: merged ticket branches will pile up on GitHub; suggest turning on "Automatically delete head branches".
 
@@ -55,7 +65,7 @@ For each stack in the `Stacks:` line, run the "Preflight check" section of the s
 
 On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
 
-- the epic branch
+- the epic branch, or for a BAU project, that it's a BAU project, the open batch's epic branch (or none), and each finished batch's epic branch
 - the project's stacks, from the `Stacks:` line, and for each one:
   - its GitHub repo (`owner/repo`) and the path of its main checkout;
   - what "Project state" in the stack's `environment.md` lists;
@@ -65,6 +75,6 @@ On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
 - the maximum active workers: the orchestrator's setting (default 2), or 1 if a stack check said so
 - that the GitHub automation was confirmed, and when
 
-Later runs reuse this file and repeat only the cheap checks (1–4, 6, 8, 9) unless a worker fails in a way that points at the saved setup.
+Later runs reuse this file and repeat only the cheap checks (1–4, 6, 8, 9, and for a BAU project, previous batch merged) unless a worker fails in a way that points at the saved setup.
 
 A `project.md` written before stacks existed has no stacks: run the full preflight again, and carry over its **Reviews** list (see `references/epic-review.md`) and anything else it records that preflight doesn't rebuild.

@@ -23,6 +23,11 @@ Todo and Rejected also hold work that isn't for agents: client actions, or a rej
 4. It is **unblocked**: every one of its `blockedBy` tickets is in QA or Done, since both mean the blocker's code is on the epic branch.
 5. **The backend is finished first.** In a project with both backend and app tickets, an app ticket is claimable only once every backend ticket in the project is in QA, Done or Canceled. A ticket's layer is its stack's **Layer** (in the stack's `stack.md`), read from its `stack:*` label; tickets without one don't count. The app is built on the backend's API, and reviewing one codebase's work before switching to the other is easier. A backend ticket that comes back as Rejected holds app claims again until it's back in QA. Tickets already claimed are unaffected: a parked app ticket still resumes when the developer responds.
 
+**In a BAU project** (see "BAU projects" in `references/git.md`), rules 4 and 5 look at the batch, since the project's backlog is unrelated work that may never be released:
+
+- Rule 4: a blocker in QA counts only if it was in this batch, or its batch's epic has been merged into the root branch. Otherwise its code isn't on this batch's epic yet, so the ticket waits; say so in the report.
+- Rule 5: only backend tickets that are claimable or in the open batch hold app tickets back.
+
 The Linear MCP returns `blockedBy` as IDs only, so read the blockers' statuses from a single project-wide issue listing rather than fetching each one.
 
 For a Rejected ticket, the developer first adds the rejection details as comments, then marks it claimable — the worker treats those comments as the rework's scope.

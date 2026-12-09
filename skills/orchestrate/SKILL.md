@@ -7,6 +7,8 @@ description: Run auto mode for one Linear project — claim released tickets, st
 
 The orchestrator runs auto mode for **one Linear project**. Each invocation of this skill is one **tick**: look at the project in Linear and at the workers on this machine, act on what changed, report, and stop. Run it on a loop so ticks repeat.
 
+**BAU projects.** A project with `BAU` as a whole word in its name is long-lived and never finishes. Its tickets are worked in **batches**, each on its own dated epic branch, and the loop stops when a batch is done rather than when the project is (see "BAU projects" in `references/git.md`, and "BAU document" in `references/ticket-template.md`). Where this skill says "the epic branch" or "the feature document", a BAU project uses the ticket's batch epic and the BAU document. The steps below say what else differs.
+
 The orchestrator never writes code. Workers do: each is a headless `claude -p` running `ticket-workflow` in auto mode, in its own git worktree, kept apart from the others as its stack's `environment.md` describes (for Rails: its own databases). The orchestrator decides which tickets get a worker, starts and resumes workers, notices when they finish or fail, and cleans up after merge.
 
 References:
@@ -49,7 +51,7 @@ Everything the orchestrator knows between ticks is in Linear or on disk, never i
   status.json                       tickets, labels and links for the menu bar app, rewritten every tick
   worktrees/<TICKET-ID>/            one git worktree per ticket, in the repo of the ticket's stack
   <TICKET-ID>/
-    worker.md                       stack, repo, branch, worktree, session ID, crash count, run count
+    worker.md                       stack, repo, branch, epic branch, worktree, session ID, crash count, run count
     prompt.md                       the worker's first prompt
     run-<n>.json, run-<n>.stderr    output of each worker run
     pid                             PID of the running worker, while one runs
@@ -128,7 +130,7 @@ If any condition doesn't hold, leave the worker running, however quiet it seems.
 For each ticket that has a `worker.md` not yet marked cleaned up, and whose Linear status is now QA, Done, or Canceled:
 
 1. If a worker is still running (only possible for Canceled), stop it: `kill <pid>`.
-2. **Record deployment tasks** — skip for Canceled, or if `worker.md` already marks them recorded (a re-claim after Rejected writes a fresh `worker.md`, so rework gets recorded too). Read `<ticket state dir>/deployment-tasks.md`, then merge its commands into the **Deployment tasks** section of the feature document (under the ticket's repo, when the project has several), per "Deployment tasks" in `references/ticket-template.md`: fetch the document fresh, add only lines that aren't already there, and save it. Then mark them recorded in `worker.md`. If the file is missing, read the list from the PR body's Deployment tasks section instead (`gh pr view <branch> --repo <owner/repo> --json body`), and say so in the report.
+2. **Record deployment tasks** — skip for Canceled, or if `worker.md` already marks them recorded (a re-claim after Rejected writes a fresh `worker.md`, so rework gets recorded too). Read `<ticket state dir>/deployment-tasks.md`, then merge its commands into the **Deployment tasks** section of the feature document (under the ticket's repo, when the project has several; for a BAU project, the Deployment tasks of the batch in the ticket's `worker.md`), per "Deployment tasks" in `references/ticket-template.md`: fetch the document fresh, add only lines that aren't already there, and save it. Then mark them recorded in `worker.md`. If the file is missing, read the list from the PR body's Deployment tasks section instead (`gh pr view <branch> --repo <owner/repo> --json body`), and say so in the report.
 3. Remove the worktree: `git -C <checkout> worktree remove <worktree>`. Without `--force`: if git refuses because of uncommitted changes, leave the worktree, report it, and carry on with the rest.
 4. Delete the local ticket branch: `git -C <checkout> branch -D <ticket branch>`.
 5. Undo the stack's per-worker setup, per "Cleaning up" in the stack's `environment.md` (for Rails: drop the worker's databases).
@@ -183,12 +185,13 @@ Skip this step while the project is paused or no slot is free.
 
 1. List the project's issues once, with status, labels, priority, and relations. Find the claimable tickets per the rules in `references/agent-status.md`. A blocker in another project isn't in the listing: fetch it individually. While any backend ticket is unfinished, app tickets aren't claimable (rule 5 there), even if a slot would sit idle; say so in the report when that's what's holding them.
 2. Take them in order: priority (Urgent first, no priority last); at equal priority, Rejected before Todo; then oldest first.
-3. For each, while a slot is free:
+3. **BAU project: open a batch** if there are claimable tickets, a slot is free, and the BAU document has no open batch. Name its epic branch per "BAU projects" in `references/git.md`, checking `origin` for one already opened today, and create it from the up-to-date root branch in every repo in the `Stacks:` line. Then append the batch's section to the BAU document, record the branch in `project.md` as the open batch, and say in the report that the batch opened. A tick that has nothing to claim opens no batch, so there are no empty batches.
+4. For each, while a slot is free:
    1. **Choose its stack**, per "In auto mode" in `references/stack-selection.md`. A ticket that needs a `stack:*` label and has none isn't claimable: skip it and say so in the report.
    2. **Claim it** — one `save_issue` call that sets the status to In Progress and swaps `agent:claimable` for `agent:planning`. If the swap fails, someone changed the ticket in the meantime: skip it this tick.
    3. **Name the branch** per `references/git.md`, summarising the ticket's title. For a Rejected ticket, use the `_feedback_` form, summarising what the developer's rejection comments ask for.
-   4. **Create the worktree** from the epic branch, in the ticket's repo, per the auto mode section of `references/git.md`, then do the stack's setup, per "At claim" in the stack's `environment.md` (for Rails: copy in the gitignored files and create per-worker databases).
-   5. **Write `worker.md` and `prompt.md`**, from the template below, and append `Claimed · <ticket branch>` to `progress.md`.
+   4. **Create the worktree** from the epic branch (for a BAU project, the open batch's epic; add the ticket to that batch's `Tickets:` line in the BAU document), in the ticket's repo, per the auto mode section of `references/git.md`, then do the stack's setup, per "At claim" in the stack's `environment.md` (for Rails: copy in the gitignored files and create per-worker databases).
+   5. **Write `worker.md` and `prompt.md`**, from the template below, recording the epic branch in `worker.md`, and append `Claimed · <ticket branch>` to `progress.md`.
    6. **Start the worker.**
 
 ### Worker prompt
@@ -253,6 +256,8 @@ Write it with the Write tool, valid JSON, nothing else in the file.
 
 ## Step 7 — Finish
 
+For a BAU project, see [Finishing a batch](#finishing-a-batch) instead.
+
 The project is **finished** when all of these hold after this tick:
 
 - every issue in the project is in QA, Done, or Canceled — none left for the developer to release;
@@ -267,9 +272,22 @@ If a clean-up step failed (a worktree git refused to remove), the project isn't 
 
 A ticket in QA that comes back as Rejected after this needs the orchestrator started again.
 
+### Finishing a batch
+
+A BAU project never finishes, so step 7 looks at its open batch instead. The batch is **finished** when all of these hold after this tick:
+
+- every ticket on the batch's `Tickets:` line is in QA, Done, or Canceled;
+- no ticket in the project is claimable (per `references/agent-status.md`): nothing released is still waiting;
+- no worker is running (no `pid` files);
+- every `worker.md` is marked cleaned up.
+
+Then close it: change the batch's heading in the BAU document from `— open` to `— finished <YYYY-MM-DD>`, record it in `project.md` as finished, with no open batch, and stop the loop as above, ending the report with `Batch <epic branch> finished — loop stopped.` Merging its epic into the root branch is the developer's. The next start of the orchestrator opens a new batch when it claims a ticket.
+
+With no open batch there's nothing to finish: the loop keeps running, and the report says it's waiting for tickets to be released.
+
 ## Step 8 — Offer epic reviews
 
-Each stack's tickets merge into the epic branch in that stack's repo, so a repo's epic is complete once its stack's tickets are, even while other stacks still have work. That's the time to review it as a whole. A stack is **finished** when it has at least one ticket in the project (by its `stack:*` label) and, after this tick:
+Each stack's tickets merge into the epic branch in that stack's repo, so a repo's epic is complete once its stack's tickets are, even while other stacks still have work. That's the time to review it as a whole. A stack is **finished** when it has at least one ticket in the project (by its `stack:*` label; for a BAU project, in the batch that is open, or that finished on this tick) and, after this tick:
 
 - every one of its tickets is in QA, Done, or Canceled;
 - none of them has a worker running;

@@ -99,6 +99,8 @@ Fetch the ticket via whatever Linear MCP tools are available in this session (se
 
 If the ticket links to a feature document (tickets created by the `feature-planning` skill do), read it too — it holds the wider feature context and cross-ticket decisions. Treat it as background: this ticket's own description, acceptance criteria, and comments define the scope.
 
+If the ticket's project is a **BAU project** (`BAU` as a whole word in its name), it has a BAU document instead, with no architecture document: read it for the project's stacks and its open batch, whose epic branch this ticket builds on (see "BAU projects" in `references/git.md`).
+
 If it links to an architecture document, read that as well. It isn't background: it's the shared design every ticket in the feature builds against — the data model, component names and layers, and which ticket introduces each — so tickets worked in parallel fit together. Note the components this ticket introduces and the ones it uses from other tickets. When the ticket is blocked by a ticket in another stack (an app ticket calling an endpoint a backend ticket introduced), also read that ticket's final comment: the endpoint as it was built, and any approved change to the API contract.
 
 **Check the status before going further.** A status of **Rejected** means the ticket was already implemented once and then failed QA or client review — it's a rework, not a fresh build:
@@ -250,7 +252,7 @@ Post a final comment on the ticket — this is the permanent record of what ship
 
 Then **gate**: ask whether to push the branch and open the PR. If approved, follow the push and PR steps in `references/git.md`; otherwise both stay with the user.
 
-If the ticket has deployment tasks and a feature document, offer to add them to its **Deployment tasks** section once the PR is merged.
+If the ticket has deployment tasks and a feature document, offer to add them to its **Deployment tasks** section once the PR is merged. In a BAU project, they go in the Deployment tasks of the batch whose epic the branch was cut from, in its BAU document (see "BAU document" in `references/ticket-template.md`); a branch cut from the root branch has no batch, so they stay in the final comment.
 
 **Auto mode:**
 
