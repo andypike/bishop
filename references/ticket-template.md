@@ -108,3 +108,37 @@ Everything that has to be run when the feature's merged work is deployed, beyond
 - **After a deploy**, the developer removes the lines that were run. A later ticket adds a command again if it needs it again.
 
 In auto mode only the orchestrator writes this section (see `skills/orchestrate/SKILL.md`): workers run in parallel, and one writer means no edit overwrites another. Workers record their own ticket's tasks instead, per `skills/ticket-workflow/SKILL.md`.
+
+## BAU document
+
+A **BAU project** is a long-lived Linear project of small maintenance tickets and enhancements, with `BAU` as a whole word in its name, in any case (`Shop BAU`, `bau – Admin`). It never finishes, so its work goes into **batches** instead of one epic: each batch has its own epic branch, and closes when its tickets are done (see "BAU projects" in `references/git.md`).
+
+A BAU project has a short **BAU document** in place of a feature document, and no architecture document: its tickets are unrelated, so there's no shared design to build against. Preflight creates the document when it's missing (see `references/preflight.md`). Wherever the workflows read the feature document's `Stacks:` line or write its **Deployment tasks**, a BAU project uses this document instead.
+
+```markdown
+# <Project name>
+
+Type: BAU
+Stacks: <stack ID> — <GitHub owner/repo>
+
+## Summary
+
+What the project covers, in a sentence or two.
+
+## Batches
+
+### epic/<project_snake_name>_<YYYY-MM-DD> — open
+
+Started: <YYYY-MM-DD>
+Tickets: ENG-1240, ENG-1243
+
+#### Deployment tasks
+
+```
+None yet.
+```
+```
+
+- **One section per batch**, newest last. The orchestrator appends a section when it opens a batch, adds each ticket it claims to the `Tickets:` line, and changes `open` to `finished <YYYY-MM-DD>` when the batch closes. Earlier batches stay as the record of what went out together.
+- **The open batch** is the one section headed `— open`. There's at most one.
+- **Deployment tasks** follow the rules above, but per batch: each batch's list holds only its own tickets' tasks, since each batch's epic is deployed on its own.

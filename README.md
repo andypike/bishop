@@ -104,6 +104,8 @@ Auto mode needs a one-off setup first: see [Auto mode setup](#auto-mode-setup).
 
 To watch agents work, run `~/code/bishop/bin/agent-status` in another terminal, or use the [menu bar app](#menu-bar-app-macos).
 
+**BAU projects** (`BAU` in the project name) are long-lived projects of small maintenance tickets. They're worked in batches instead: each start of the orchestrator opens a dated epic branch, such as `epic/shop_bau_2026-12-09`, and the loop stops when that batch's tickets are done. See [BAU projects](#bau-projects).
+
 ### Other skills
 
 - **`statement-of-work`**: "write a statement of work for the Reporting project". It asks for the fee, VAT, payment terms, people and dates, and takes the scope from the Linear project. See [Statement of Work](#statement-of-work).
@@ -202,6 +204,18 @@ If a ticket's PR stops merging cleanly because another ticket merged first, the 
 The orchestrator stops its loop by itself once every ticket in the project is in QA, Done or Canceled and its worktrees and databases are cleaned up. If a ticket is rejected after that, start it again.
 
 When it stops, it offers to **review the whole epic**. Each ticket's PR was reviewed alone, so this looks for what only shows across tickets. It runs the `code-review` skill at `xhigh` effort over the epic's full diff in each repo, plus, for a project spanning repos, a check that the app's API calls match what the backend built and the architecture's API contract. Then it shows you the findings with a recommendation for each. By default the recommended ones are fixed: an agent fixes them test first in a worktree, runs the quality gate, and the orchestrator pushes the commits straight onto the epic branch (fast-forward only). You can instead fix all of them, pick which to fix, or defer them, recording deferred findings as unreleased Linear tickets, in the feature document, or not at all. To review an epic at another time, run `/bishop:orchestrate "<Linear project name>" review`.
+
+### BAU projects
+
+A Linear project with `BAU` as a whole word in its name is a long-lived home for small maintenance tickets and enhancements. It never finishes, so instead of one epic, its released tickets are worked in **batches**:
+
+- **No planning needed.** It has no feature or architecture document. Preflight creates a short **BAU document** in the project, holding its `Stacks:` line and a record of each batch.
+- **Each batch has its own epic branch**, `epic/<project>_<YYYY-MM-DD>`, named from the day it opened (with `_2` for a second batch on the same day). The orchestrator opens a batch when it first claims a ticket, and tickets released while it's open join it.
+- **A batch finishes** when its tickets are all in QA, Done or Canceled and nothing claimable is left. The loop then stops and offers an epic review of the batch. Merge the batch's epic into the root branch as usual; the next start of the orchestrator opens a new batch, and preflight warns if the previous one hasn't been merged yet.
+- **Deployment tasks** are listed per batch in the BAU document, under the batch's branch name.
+- **Interactive tickets** in a BAU project build on the open batch's epic, or on the root branch when no batch is open.
+
+See "BAU projects" in `references/git.md` and "BAU document" in `references/ticket-template.md`.
 
 ### Menu bar app (macOS)
 

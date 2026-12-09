@@ -8,6 +8,8 @@ It's optional. The orchestrator offers it when a stack's tickets have all finish
 
 It runs from the folder the orchestrator runs in, and every command names its repo, per "Repos" in `references/git.md`. Below, "each repo" means each repo being reviewed: the one repo offered, or, for `review` without a stack, each repo in the `Stacks:` line whose epic changed since its last review.
 
+**BAU projects** review one batch at a time: the batch offered by step 8, or, for `review` run by hand, the open batch, falling back to the most recently finished one. Below, "the epic branch" means that batch's epic, and each batch's review is a separate line in the Reviews list.
+
 ## State
 
 ```

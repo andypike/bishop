@@ -30,6 +30,21 @@ git push origin origin/<root-branch>:refs/heads/epic/<name>
 
 A ticket with no feature document has no epic: base its branch on the root branch instead, and say so at the Phase 5 branch gate.
 
+### BAU projects
+
+A BAU project (see "BAU document" in `references/ticket-template.md`) never finishes, so it has no single epic. Its released tickets are worked in **batches**, each on its own epic branch:
+
+```
+epic/<project_snake_name>_<YYYY-MM-DD>
+```
+
+The date is the day the batch opened, so a month can hold several batches: `epic/shop_bau_2026-12-09`. If a batch already opened that day, add `_2`, `_3` and so on: `epic/shop_bau_2026-12-09_2`. The project name keeps batches apart when a repo has more than one BAU project. The `epic/` prefix is kept, so Linear's automation moves merged tickets to QA as usual.
+
+- **Opening a batch**: the orchestrator opens one when it's about to claim a ticket and the BAU document has no open batch. It creates the branch from the up-to-date root branch in every repo in the `Stacks:` line, as above, appends the batch's section to the BAU document, and records the branch in `project.md`.
+- **Closing a batch**: when every ticket claimed into it is in QA, Done or Canceled and cleaned up, and no claimable tickets are left (step 7 of the orchestrate skill). Merging the batch's epic into the root branch is the developer's, like any epic.
+- **Which batch a ticket is in**: the one it was claimed into, recorded in its `worker.md` and on the batch's `Tickets:` line. A ticket never moves between batches, except that one rejected after its batch closed is reworked in the next batch, cut from that batch's epic.
+- **Interactive mode**: a ticket in a BAU project uses the open batch's epic branch from the BAU document. With no open batch, base the branch on the root branch, and say so at the Phase 5 branch gate.
+
 ## Branch naming
 
 `<TICKET-ID>_<brief_snake_case_summary>`, e.g. `ENG-1234_allow_user_searching`.
@@ -57,7 +72,7 @@ Nothing gets written — not even a test file — until this is settled:
 3. Otherwise, **gate**: ask the developer whether to create the ticket branch now.
 4. If approved:
    - Check for uncommitted changes (`git status`). If there are any, stop and ask rather than switching branches or losing them.
-   - Find the epic branch from the feature document. If it doesn't exist on `origin`, **gate**: ask whether to create it (see [Epic branch](#epic-branch)).
+   - Find the epic branch from the feature document, or for a BAU project, the open batch in its BAU document (see [BAU projects](#bau-projects)). If it doesn't exist on `origin`, **gate**: ask whether to create it (see [Epic branch](#epic-branch)).
    - Update the epic branch so the new branch starts from current code:
      ```bash
      git fetch origin <epic-branch>
