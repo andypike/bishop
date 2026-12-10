@@ -17,7 +17,7 @@ Run every check, then report them all together, so the developer can fix everyth
 
 1. **Project** — the named Linear project exists. Its feature document has an `Epic branch: epic/<name>` line (see `references/ticket-template.md`). ❌ if either is missing: the project needs planning with `feature-planning`.
 
-   It also has a `Stacks:` line (see `references/stack-selection.md`). ❌ if a stack it names has no folder in `stacks/`. If there's no `Stacks:` line — a project planned before stacks existed:
+   It also has a `Stacks:` line (see `references/stack-selection.md`). ❌ if a stack it names has no folder in `stacks/`, or if a stack with several repos has an entry without a bracketed `[repo:<name>]` label, or two entries with the same label: tickets couldn't be told apart. If there's no `Stacks:` line — a project planned before stacks existed:
    - started in a repo's checkout: detect that repo's stack, announce it, and 🔧 add the line under `Epic branch:`, with the checkout's GitHub repo;
    - started in a client folder: ask the developer which of its repos the project uses, detect each one's stack, and 🔧 add the line once they've confirmed it.
 
@@ -26,11 +26,11 @@ Run every check, then report them all together, so the developer can fix everyth
 
    **BAU project:** skipped (✅ not needed). Its tickets are unrelated, so there's no shared design.
 3. **Statuses** — the project's team has Todo, In Progress, In Review, QA, Done, and Rejected. ❌ if any is missing: name it, and say it's added under team settings → Issue statuses & automations.
-4. **Labels** — the team has the `agent` single-select label group with every label in `references/agent-status.md`, and the `stack` single-select group with a `stack:<id>` label for each stack in the `Stacks:` line (see `references/stack-selection.md`). 🔧 Create whatever is missing, with each label's meaning, or its stack's name, as its description.
+4. **Labels** — the team has the `agent` single-select label group with every label in `references/agent-status.md`, and the `stack` single-select group with a `stack:<id>` label for each stack in the `Stacks:` line (see `references/stack-selection.md`). When a stack has several repos, the team also has the `repo` single-select group, with each bracketed `repo:<name>` label in the line. 🔧 Create whatever is missing, with each label's meaning, its stack's name, or its repo (`owner/repo`) as its description.
 5. **GitHub automation** — Linear's GitHub integration is connected for **every** repo in the `Stacks:` line, and the team has PR opened → In Review, and PR merged into `epic/*` → QA. The Linear MCP can't read integration or automation settings, so ask the developer to confirm both, naming each repo, and record the confirmation in the project state. ❌ until confirmed.
 6. **Claimable tickets with open gaps** — any ticket labelled `agent:claimable` whose description still has a **Gaps** section with unanswered items. ⚠️ for each, naming the ticket: it will be claimed, but its worker will almost certainly park at the plan gate with the same questions. Answer the gaps in the ticket, or remove the label until they are.
 
-   Also ⚠️ for each claimable ticket without a `stack:*` label when the `Stacks:` line names more than one stack: it won't be claimed until it has one.
+   Also ⚠️ for each claimable ticket without a `stack:*` label when the `Stacks:` line names more than one stack: it won't be claimed until it has one. And ⚠️ for each claimable ticket whose `repo:*` label matches none of its stack's entries, when that stack has several repos: it won't be claimed until the label is fixed. A ticket without a `repo:*` label is fine: it goes to the stack's default repo.
 
 ## Git and GitHub
 
@@ -51,7 +51,7 @@ And once for the machine, when any stack in `Stacks:` has a **Web guidance** sec
 
 ## Stack checks
 
-For each stack in the `Stacks:` line, run the "Preflight check" section of the stack's `quality-gates.md`, then the "Preflight checks" section of its `environment.md`, in that stack's repo checkout. Number them on from 11, in that order, and report them under the stack's name.
+For each entry in the `Stacks:` line — each repo, with its stack — run the "Preflight check" section of the stack's `quality-gates.md`, then the "Preflight checks" section of its `environment.md`, in that repo's checkout. Number them on from 11, in that order, and report them under the stack's name, adding the repo when the stack has several. Two repos of one stack are checked separately: they can differ in tools, Docker setup and everything else these checks record.
 
 - **Quality tools** — a missing tool is ❌, with two ways forward: add it, or **skip that tool for this project**. A test framework can't be skipped. Record skipped tools in the project state; the orchestrator tells every worker, and workers report them as skipped in the baseline and the PR rather than silently leaving them out. Auto mode can't ask for permission to add a dependency mid-ticket, which is why this is settled up front.
 - **One worker** — a stack check that says the project runs with one worker caps the project's maximum active workers at 1.
@@ -66,14 +66,16 @@ For each stack in the `Stacks:` line, run the "Preflight check" section of the s
 On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
 
 - the epic branch, or for a BAU project, that it's a BAU project, the open batch's epic branch (or none), and each finished batch's epic branch
-- the project's stacks, from the `Stacks:` line, and for each one:
-  - its GitHub repo (`owner/repo`) and the path of its main checkout;
+- the project's stacks, from the `Stacks:` line, and for each entry (one per repo, so a stack with several repos has several):
+  - its stack, its GitHub repo (`owner/repo`), its `repo:<name>` label and whether it's the stack's default repo (when the stack has several), and the path of its main checkout;
   - what "Project state" in the stack's `environment.md` lists;
   - quality tools skipped for this project;
   - each screenshot target: ready, not ready (and why), or opted out
 - whether `gh` has `--attach`
 - the maximum active workers: the orchestrator's setting (default 2), or 1 if a stack check said so
 - that the GitHub automation was confirmed, and when
+
+When the `Stacks:` line gains a repo later (a stack's second repo added to an existing project), run the checks for that repo — 4, 5, 7–10, its stack checks and the smoke test — and add its entry; the rest of the file stands.
 
 Later runs reuse this file and repeat only the cheap checks (1–4, 6, 8, 9, and for a BAU project, previous batch merged) unless a worker fails in a way that points at the saved setup.
 

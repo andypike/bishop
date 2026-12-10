@@ -13,7 +13,7 @@ The structure `feature-planning` uses for each ticket it creates and for the fea
 
 ## Stack label
 
-Every ticket carries the `stack:<id>` label of the stack it's built in (see `references/stack-selection.md`). It's the only label `feature-planning` sets.
+Every ticket carries the `stack:<id>` label of the stack it's built in (see `references/stack-selection.md`). It's the only label `feature-planning` sets, except when the ticket's stack has several repos in the `Stacks:` line and the ticket is for one other than the default: then it also carries that repo's `repo:<name>` label.
 
 ## Ticket description
 
