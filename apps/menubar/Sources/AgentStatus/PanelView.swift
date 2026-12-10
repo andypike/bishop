@@ -19,20 +19,25 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            if store.projects.isEmpty {
-                EmptyStateView()
-            } else {
-                // A fixed height, measured from the list: the menu bar window
-                // sizes itself to it, and the list scrolls only past the cap.
-                ScrollView {
-                    projectList
-                        .background(GeometryReader { proxy in
-                            Color.clear.preference(key: ListHeightKey.self, value: proxy.size.height)
-                        })
+            // A fixed height, measured from the content: the menu bar window
+            // sizes itself to it, and the content scrolls only past the cap.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if store.hasTickets {
+                        projectList
+                    } else {
+                        EmptyStateView()
+                    }
+                    if !store.doneToday.isEmpty {
+                        DoneTodaySection(tickets: store.doneToday)
+                    }
                 }
-                .frame(height: listHeight > 0 ? min(listHeight, maxListHeight) : nil)
-                .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: ListHeightKey.self, value: proxy.size.height)
+                })
             }
+            .frame(height: listHeight > 0 ? min(listHeight, maxListHeight) : nil)
+            .onPreferenceChange(ListHeightKey.self) { listHeight = $0 }
             Divider()
             FooterView()
         }
@@ -92,14 +97,115 @@ struct CountChip: View {
 struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 8) {
-            AgentCharacter(mood: .sleeping, tint: Health.grey.color, size: 52)
-            Text("No agents working").font(.headline)
+            AgentCharacter(mood: .idle, tint: Health.grey.color, size: 60)
+            Text("No work for the agents to pick up").font(.headline)
             Text("Tickets show up here once an orchestrator claims them.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
+        .padding(.vertical, 36)
+    }
+}
+
+/// Tickets moved to QA or Done today, folded away until opened.
+struct DoneTodaySection: View {
+    let tickets: [FinishedTicket]
+    @AppStorage("doneTodayOpen") private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) { open.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("DONE TODAY")
+                        .font(.caption.weight(.semibold))
+                        .tracking(0.6)
+                    Text("\(tickets.count)")
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Health.green.color.opacity(0.18)))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 4)
+
+            if open {
+                VStack(spacing: 0) {
+                    ForEach(tickets) { ticket in
+                        DoneRow(ticket: ticket)
+                        if ticket.id != tickets.last?.id { Divider().padding(.leading, 34) }
+                    }
+                }
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 14)
+    }
+}
+
+struct DoneRow: View {
+    let ticket: FinishedTicket
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(Health.green.color)
+            TicketBadge(ticket: ticket.ticket)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(ticket.title ?? "Untitled")
+                    .font(.callout)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text("\(ticket.status) at \(ticket.finishedAt.formatted(date: .omitted, time: .shortened)) · \(ticket.project)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let url = ticket.url {
+                Button { NSWorkspace.shared.open(url) } label: {
+                    Label("Linear", systemImage: "arrow.up.right.square")
+                }
+                .buttonStyle(PillButtonStyle())
+                .help("Open \(ticket.ticket) in Linear")
+            }
+            if let pr = ticket.prURL {
+                Button { NSWorkspace.shared.open(pr) } label: {
+                    Label(TicketRow.prLabel(pr), systemImage: "arrow.triangle.pull")
+                }
+                .buttonStyle(PillButtonStyle())
+                .help(pr.absoluteString)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+    }
+}
+
+/// A ticket ID in a small monospaced badge.
+struct TicketBadge: View {
+    let ticket: String
+
+    var body: some View {
+        Text(ticket)
+            .font(.system(.caption, design: .monospaced).weight(.semibold))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.08)))
     }
 }
 
@@ -235,11 +341,7 @@ struct TicketRow: View {
 
     private var titleLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(ticket.ticket)
-                .font(.system(.caption, design: .monospaced).weight(.semibold))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.08)))
+            TicketBadge(ticket: ticket.ticket)
             Text(ticket.title ?? "Untitled")
                 .font(.body.weight(.medium))
                 .lineLimit(isExpanded ? nil : 2)
@@ -268,10 +370,19 @@ struct TicketRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if ticket.process == .running, let started = progress.phaseStarted {
+                    Label(StateReader.ago(now.timeIntervalSince(started)), systemImage: "clock")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .labelStyle(.titleAndIcon)
+                        .help("Time in this phase")
+                }
                 Spacer(minLength: 8)
-                ProgressBar(fraction: progress.fraction, color: ticket.health == .grey ? .accentColor : ticket.health.color)
-                    .frame(width: 140)
-                    .help("\(Int(progress.fraction * 100))% — an estimate from the phase and slice")
+                ProgressBar(
+                    fraction: progress.fraction,
+                    color: ticket.health == .grey ? .accentColor : ticket.health.color,
+                    slices: progress.slices)
+                    .frame(width: 150)
             }
         }
     }
@@ -289,7 +400,7 @@ struct TicketRow: View {
             }
             if let pr = ticket.prURL {
                 Button { NSWorkspace.shared.open(pr) } label: {
-                    Label(prLabel(pr), systemImage: "arrow.triangle.pull")
+                    Label(Self.prLabel(pr), systemImage: "arrow.triangle.pull")
                 }
                 .buttonStyle(PillButtonStyle(prominent: ticket.reason == "PR to review"))
                 .help(pr.absoluteString)
@@ -322,7 +433,7 @@ struct TicketRow: View {
     }
 
     /// "#9" for a GitHub PR (the repo is in its tooltip), otherwise the URL without its scheme.
-    private func prLabel(_ url: URL) -> String {
+    static func prLabel(_ url: URL) -> String {
         let parts = url.pathComponents.filter { $0 != "/" }
         if parts.count >= 4, parts[2] == "pull" {
             return "PR #\(parts[3])"
@@ -344,18 +455,36 @@ struct TicketRow: View {
 }
 
 /// A thin capsule bar, coloured to match the ticket even when the window isn't key.
+/// With a slice count, Phase 5's stretch is split into one segment per slice.
 struct ProgressBar: View {
     let fraction: Double
     let color: Color
+    var slices: Int? = nil
 
     var body: some View {
         GeometryReader { proxy in
+            let width = proxy.size.width
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.1))
-                Capsule().fill(color).frame(width: max(5, proxy.size.width * min(max(fraction, 0), 1)))
+                Capsule().fill(color).frame(width: max(5, width * min(max(fraction, 0), 1)))
+                ForEach(sliceMarks, id: \.self) { mark in
+                    Rectangle()
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .frame(width: 1.5)
+                        .offset(x: width * mark - 0.75)
+                }
             }
+            .clipShape(Capsule())
         }
         .frame(height: 5)
+        .help("\(Int(fraction * 100))%, an estimate from the phase" + (slices.map { " and slice (\($0) slices)" } ?? ""))
+    }
+
+    /// The edges of every slice, as fractions of the bar.
+    private var sliceMarks: [Double] {
+        guard let slices, slices > 1 else { return [] }
+        let start = StageProgress.slicesStart, end = StageProgress.slicesEnd
+        return (0...slices).map { start + (end - start) * Double($0) / Double(slices) }
     }
 }
 
@@ -400,24 +529,13 @@ extension View {
 
 struct FooterView: View {
     @EnvironmentObject private var store: Store
-    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var showSettings = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Toggle("Open at login", isOn: $openAtLogin)
-                .toggleStyle(.checkbox)
-                .font(.caption)
-                .onChange(of: openAtLogin) { enabled in
-                    do {
-                        if enabled {
-                            try SMAppService.mainApp.register()
-                        } else {
-                            try SMAppService.mainApp.unregister()
-                        }
-                    } catch {
-                        openAtLogin = SMAppService.mainApp.status == .enabled
-                    }
-                }
+            Button { showSettings.toggle() } label: { Image(systemName: "gearshape") }
+                .help("Settings")
+                .popover(isPresented: $showSettings, arrowEdge: .top) { SettingsMenu() }
             Spacer()
             Text("Updated \(store.updated.formatted(date: .omitted, time: .standard))")
                 .font(.caption2.monospacedDigit())
@@ -431,5 +549,71 @@ struct FooterView: View {
         .controlSize(.small)
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
+    }
+}
+
+/// The cog's drop-down: Open at login, and a link to the project's repo.
+struct SettingsMenu: View {
+    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+
+    static let repo = URL(string: "https://github.com/andypike/bishop")!
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            MenuRow(
+                title: "Open at login",
+                systemImage: openAtLogin ? "checkmark.square.fill" : "square",
+                iconColor: openAtLogin ? .accentColor : .secondary
+            ) {
+                setOpenAtLogin(!openAtLogin)
+            }
+            Divider().padding(.vertical, 3)
+            MenuRow(title: "Bishop on GitHub", systemImage: "arrow.up.right.square") {
+                NSWorkspace.shared.open(Self.repo)
+            }
+            .help(Self.repo.absoluteString)
+        }
+        .padding(6)
+        .frame(width: 200)
+    }
+
+    private func setOpenAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {}
+        openAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+/// A full-width row with an icon, highlighted on hover like a menu item.
+struct MenuRow: View {
+    let title: String
+    let systemImage: String
+    var iconColor: Color = .secondary
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 16)
+                Text(title).font(.callout)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(hovering ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }

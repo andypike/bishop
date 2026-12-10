@@ -6,6 +6,7 @@ import Foundation
 @MainActor
 final class Store: ObservableObject {
     @Published private(set) var projects: [ProjectState] = []
+    @Published private(set) var doneToday: [FinishedTicket] = []
     @Published private(set) var updated = Date()
 
     let root: URL
@@ -31,6 +32,8 @@ final class Store: ObservableObject {
 
     var running: Int { projects.map(\.running).reduce(0, +) }
 
+    var hasTickets: Bool { projects.contains { !$0.tickets.isEmpty } }
+
     func refresh() {
         if watcher == nil, FileManager.default.fileExists(atPath: root.path) {
             // ~/.bishop didn't exist at launch; start watching now it does.
@@ -39,9 +42,10 @@ final class Store: ObservableObject {
             }
         }
         let now = Date()
-        let next = StateReader.read(root: root, now: now)
-        notifyChanges(next, now: now)
-        projects = next
+        let overview = StateReader.read(root: root, now: now)
+        notifyChanges(overview.projects, now: now)
+        projects = overview.projects
+        doneToday = overview.doneToday
         updated = now
     }
 

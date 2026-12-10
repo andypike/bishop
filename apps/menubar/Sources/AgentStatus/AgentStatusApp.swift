@@ -27,16 +27,28 @@ enum Entry {
 
     static func printState(root: URL) {
         let now = Date()
-        let projects = StateReader.read(root: root, now: now)
+        let overview = StateReader.read(root: root, now: now)
+        let projects = overview.projects
         let overall = projects.map(\.health).max() ?? .grey
         print("overall: \(overall)")
         for project in projects {
             let age = project.statusUpdated.map { StateReader.ago(now.timeIntervalSince($0)) } ?? "-"
             print("\n\(project.name) [\(project.health)] loop=\(project.loop ?? "-") ticked=\(age) stale=\(project.stale)")
             for ticket in project.tickets {
-                let progress = ticket.progress.map { "\(Int($0.fraction * 100))% \($0.stage)" } ?? "-"
+                let progress = ticket.progress.map { progress in
+                    let inPhase = progress.phaseStarted.map { " (\(StateReader.ago(now.timeIntervalSince($0))) in phase)" } ?? ""
+                    let slices = progress.slices.map { " [\($0) slices]" } ?? ""
+                    return "\(Int(progress.fraction * 100))% \(progress.stage)\(inPhase)\(slices)"
+                } ?? "-"
                 print("  \(ticket.ticket) [\(ticket.health)] \(ticket.reason) | \(progress) | \(ticket.summary ?? "-")")
                 print("      linear: \(ticket.url?.absoluteString ?? "-")  pr: \(ticket.prURL?.absoluteString ?? "-")")
+            }
+        }
+        if !overview.doneToday.isEmpty {
+            print("\ndone today:")
+            for done in overview.doneToday {
+                let time = done.finishedAt.formatted(date: .omitted, time: .shortened)
+                print("  \(done.ticket) \(done.status) at \(time) · \(done.title ?? "-") | pr: \(done.prURL?.absoluteString ?? "-")")
             }
         }
     }

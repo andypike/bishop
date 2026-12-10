@@ -31,6 +31,12 @@ struct StageProgress {
     var phase: Int // 1–8; 9 once the PR is open
     var fraction: Double
     var stage: String
+    var phaseStarted: Date? = nil
+    var slices: Int? = nil // the plan's slice count, once Phase 5 has begun
+
+    /// Where Phase 5's slices sit on the bar, as fractions of its length.
+    static let slicesStart = 0.15
+    static let slicesEnd = 0.70
 }
 
 struct TicketState: Identifiable {
@@ -67,6 +73,24 @@ struct ProjectState: Identifiable {
     var health: Health {
         max(stale ? .amber : .grey, tickets.map(\.health).max() ?? .grey)
     }
+}
+
+/// Everything the panel shows.
+struct Overview {
+    var projects: [ProjectState] = []
+    var doneToday: [FinishedTicket] = []
+}
+
+/// A ticket the orchestrator finished with today, moved to QA or Done.
+struct FinishedTicket: Identifiable {
+    let id: String // its state folder
+    let ticket: String
+    let project: String
+    var title: String?
+    var url: URL?
+    var prURL: URL?
+    var status: String
+    var finishedAt: Date
 }
 
 /// What a ticket's agent is up to, shown as its animated character.
