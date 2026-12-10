@@ -15,11 +15,11 @@ References:
 
 - [`references/agent-status.md`](../../references/agent-status.md) — statuses, labels, the claim rules, and the label **swap**. Every label change here follows it.
 - [`references/preflight.md`](../../references/preflight.md) — the checks run before any work starts, and the project state they produce.
-- [`references/stack-selection.md`](../../references/stack-selection.md) — how each ticket's stack is chosen at claim.
+- [`references/stack-selection.md`](../../references/stack-selection.md) — how each ticket's stack, and repo, are chosen at claim.
 - `stacks/<stack>/environment.md` — for each stack the project uses: how workers are kept apart, the setup at claim and clean-up, and the stack's part of the worker prompt.
 - [`references/git.md`](../../references/git.md) — the project's repos and how every command names its repo, the epic branch, ticket branch names, and creating worktrees.
 
-**Every git and `gh` command here names its repo**: `git -C <checkout> …` and `gh … --repo <owner/repo>`, using the ticket's repo — the one its stack lives in, as recorded in `project.md` (see "Repos" in `references/git.md`). That holds even for a single-repo project.
+**Every git and `gh` command here names its repo**: `git -C <checkout> …` and `gh … --repo <owner/repo>`, using the ticket's repo — the one chosen for it at claim and recorded in its `worker.md`, with its checkout in `project.md` (see "Repos" in `references/git.md`). That holds even for a single-repo project.
 - [`references/epic-review.md`](../../references/epic-review.md) — the optional review of a repo's whole epic once its stack's tickets have all merged, and fixing what it finds.
 
 ## Starting the orchestrator
@@ -187,7 +187,7 @@ Skip this step while the project is paused or no slot is free.
 2. Take them in order: priority (Urgent first, no priority last); at equal priority, Rejected before Todo; then oldest first.
 3. **BAU project: open a batch** if there are claimable tickets, a slot is free, and the BAU document has no open batch. Name its epic branch per "BAU projects" in `references/git.md`, checking `origin` for one already opened today, and create it from the up-to-date root branch in every repo in the `Stacks:` line. Then append the batch's section to the BAU document, record the branch in `project.md` as the open batch, and say in the report that the batch opened. A tick that has nothing to claim opens no batch, so there are no empty batches.
 4. For each, while a slot is free:
-   1. **Choose its stack**, per "In auto mode" in `references/stack-selection.md`. A ticket that needs a `stack:*` label and has none isn't claimable: skip it and say so in the report.
+   1. **Choose its stack and repo**, per "In auto mode" in `references/stack-selection.md`. A ticket that needs a `stack:*` label and has none isn't claimable: skip it and say so in the report. Nor is one whose `repo:*` label matches none of its stack's repos; a ticket with no `repo:*` label goes to its stack's default repo.
    2. **Claim it** — one `save_issue` call that sets the status to In Progress and swaps `agent:claimable` for `agent:planning`. If the swap fails, someone changed the ticket in the meantime: skip it this tick.
    3. **Name the branch** per `references/git.md`, summarising the ticket's title. For a Rejected ticket, use the `_feedback_` form, summarising what the developer's rejection comments ask for.
    4. **Create the worktree** from the epic branch (for a BAU project, the open batch's epic; add the ticket to that batch's `Tickets:` line in the BAU document), in the ticket's repo, per the auto mode section of `references/git.md`, then do the stack's setup, per "At claim" in the stack's `environment.md` (for Rails: copy in the gitignored files and create per-worker databases).
@@ -212,7 +212,7 @@ Use the bishop:ticket-workflow skill in auto mode to work Linear ticket <TICKET-
 Run until you park the ticket or open the PR, then exit.
 ```
 
-Fill in the stack's block from that stack's part of `project.md`. If `project.md` lists skipped quality tools, add: `Skipped for this project by the developer: <tools>. Don't run them; report them as skipped in the baseline and the PR.` For a Rejected ticket, add to the ticket line: `This is rework after QA: the developer's comments since the last merge are the scope.`
+Fill in the stack's block from the ticket's repo's entry in `project.md` (a stack with several repos has one entry for each, and they can differ). If `project.md` lists skipped quality tools, add: `Skipped for this project by the developer: <tools>. Don't run them; report them as skipped in the baseline and the PR.` For a Rejected ticket, add to the ticket line: `This is rework after QA: the developer's comments since the last merge are the scope.`
 
 Screenshots come in the stack's block, which lists each target that isn't opted out as ready or `not ready: <reason>`. Screenshots are mandatory for UI changes: a target that isn't ready doesn't stop the claim (planning needs no device), but the worker flags it in its plan and parks if it's still not ready when it captures. If `project.md` says `gh` has no `--attach`, replace them all with `Screenshots: skipped: gh can't attach images (upgrade gh)`.
 
@@ -287,7 +287,7 @@ With no open batch there's nothing to finish: the loop keeps running, and the re
 
 ## Step 8 — Offer epic reviews
 
-Each stack's tickets merge into the epic branch in that stack's repo, so a repo's epic is complete once its stack's tickets are, even while other stacks still have work. That's the time to review it as a whole. A stack is **finished** when it has at least one ticket in the project (by its `stack:*` label; for a BAU project, in the batch that is open, or that finished on this tick) and, after this tick:
+Each stack's tickets merge into the epic branch in that stack's repo, so a repo's epic is complete once its stack's tickets are, even while other stacks still have work. That's the time to review it as a whole. When a stack has several repos, each repo counts as a stack of its own here, with the tickets worked in it (from their `worker.md`), and is offered on its own. A stack is **finished** when it has at least one ticket in the project (by its `stack:*` label; for a BAU project, in the batch that is open, or that finished on this tick) and, after this tick:
 
 - every one of its tickets is in QA, Done, or Canceled;
 - none of them has a worker running;

@@ -4,7 +4,7 @@ This workflow handles the epic branch, ticket branches, per-slice commits, pushi
 
 ## Repos
 
-A Linear project can span several repos, one per stack — a Rails backend and a React Native app, say. The feature document's `Stacks:` line names each stack's GitHub repo (see `references/stack-selection.md`), and a ticket's `stack:*` label decides which repo it's worked in. Every repo has its own epic branch, with the same name.
+A Linear project can span several repos — a Rails backend and a React Native app, say, or two Rails apps. The feature document's `Stacks:` line names each stack's GitHub repo, or repos (see `references/stack-selection.md`). A ticket's `stack:*` label decides which repo it's worked in; when its stack has several repos, its `repo:*` label picks one, and a ticket without one goes to the stack's default repo (see "Choosing a ticket's repo" there). Every repo has its own epic branch, with the same name.
 
 - **Interactive mode** and **workers** run inside one repo — the session's checkout, or the worker's worktree — so their git commands are plain, as written below.
 - **The orchestrator** (and preflight, the epic review and `feature-planning`) work across repos, so every command names its repo, even when the project has only one: `git -C <checkout> <command>` for git, and `--repo <owner/repo>` for `gh` (`gh pr view <branch> --repo acme/shop-app`). Never `cd` into a repo to run something: commands must start with `git` or `gh` to match their permission rules.

@@ -78,7 +78,7 @@ Then ask with `AskUserQuestion`:
 
 If anything is deferred, ask how to record it, again with `AskUserQuestion`:
 
-- **Linear tickets** — one ticket per finding in the project, labelled with its repo's `stack:*` label, in Todo, **without** `agent:claimable`: the developer releases any they want worked and restarts the orchestrator. Title it after the finding; the description gives what goes wrong, where, the suggested fix, and that it came from the epic review.
+- **Linear tickets** — one ticket per finding in the project, labelled with its repo's `stack:*` label (and its `repo:*` label, when its stack has several repos and this isn't the default), in Todo, **without** `agent:claimable`: the developer releases any they want worked and restarts the orchestrator. Title it after the finding; the description gives what goes wrong, where, the suggested fix, and that it came from the epic review.
 - **Feature document** — add the findings to an **Epic review** section at the end of the feature document (fetch it fresh, append, save).
 - **Not recorded** — `findings.md` is the only record.
 
