@@ -28,8 +28,15 @@ enum WorkerProcess {
 
 /// An estimate of how far through the ticket-workflow phases a worker is.
 struct StageProgress {
+    var phase: Int // 1–8; 9 once the PR is open
     var fraction: Double
     var stage: String
+    var phaseStarted: Date? = nil
+    var slices: Int? = nil // the plan's slice count, once Phase 5 has begun
+
+    /// Where Phase 5's slices sit on the bar, as fractions of its length.
+    static let slicesStart = 0.15
+    static let slicesEnd = 0.70
 }
 
 struct TicketState: Identifiable {
@@ -65,5 +72,58 @@ struct ProjectState: Identifiable {
 
     var health: Health {
         max(stale ? .amber : .grey, tickets.map(\.health).max() ?? .grey)
+    }
+}
+
+/// Everything the panel shows.
+struct Overview {
+    var projects: [ProjectState] = []
+    var doneToday: [FinishedTicket] = []
+}
+
+/// A ticket the orchestrator finished with today, moved to QA or Done.
+struct FinishedTicket: Identifiable {
+    let id: String // its state folder
+    let ticket: String
+    let project: String
+    var title: String?
+    var url: URL?
+    var prURL: URL?
+    var status: String
+    var finishedAt: Date
+}
+
+/// What a ticket's agent is up to, shown as its animated character.
+enum AgentMood {
+    case idle // queued, stopped or waiting for the orchestrator
+    case reading // intake and investigation
+    case planning // planning and posting the plan
+    case building // the TDD slices and wrap-up
+    case checking // the quality gate and correctness check
+    case asking // parked on a plan to approve or a question
+    case celebrating // PR open, waiting for review
+    case stuck // quality gate failed or agent error
+    case sleeping // quiet for a while
+}
+
+extension TicketState {
+    var mood: AgentMood {
+        switch reason {
+        case "Agent error", "Quality gate failed": return .stuck
+        case "PR to review": return .celebrating
+        default: break
+        }
+        switch health {
+        case .red: return .asking
+        case .amber: return .sleeping
+        case .grey: return .idle
+        case .green:
+            switch progress?.phase ?? 0 {
+            case 1, 2: return .reading
+            case 3, 4: return .planning
+            case 6, 7: return .checking
+            default: return .building
+            }
+        }
     }
 }

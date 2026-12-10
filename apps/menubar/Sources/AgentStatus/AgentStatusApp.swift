@@ -2,13 +2,17 @@ import AppKit
 import SwiftUI
 
 /// `AgentStatus --print [--root <dir>]` prints the current view as text and
-/// exits, for checking what the app would show; otherwise it runs the app.
+/// exits, for checking what the app would show;
+/// `AgentStatus --snapshot <file.png> [--dark] [--root <dir>]` saves the panel
+/// as an image; otherwise it runs the app.
 @main
 enum Entry {
-    static func main() {
+    @MainActor static func main() {
         let arguments = CommandLine.arguments
         if arguments.contains("--print") {
             printState(root: root(from: arguments))
+        } else if let index = arguments.firstIndex(of: "--snapshot"), index + 1 < arguments.count {
+            snapshot(root: root(from: arguments), to: arguments[index + 1], dark: arguments.contains("--dark"))
         } else {
             AgentStatusApp.main()
         }
@@ -23,17 +27,57 @@ enum Entry {
 
     static func printState(root: URL) {
         let now = Date()
-        let projects = StateReader.read(root: root, now: now)
+        let overview = StateReader.read(root: root, now: now)
+        let projects = overview.projects
         let overall = projects.map(\.health).max() ?? .grey
         print("overall: \(overall)")
         for project in projects {
             let age = project.statusUpdated.map { StateReader.ago(now.timeIntervalSince($0)) } ?? "-"
             print("\n\(project.name) [\(project.health)] loop=\(project.loop ?? "-") ticked=\(age) stale=\(project.stale)")
             for ticket in project.tickets {
-                let progress = ticket.progress.map { "\(Int($0.fraction * 100))% \($0.stage)" } ?? "-"
+                let progress = ticket.progress.map { progress in
+                    let inPhase = progress.phaseStarted.map { " (\(StateReader.ago(now.timeIntervalSince($0))) in phase)" } ?? ""
+                    let slices = progress.slices.map { " [\($0) slices]" } ?? ""
+                    return "\(Int(progress.fraction * 100))% \(progress.stage)\(inPhase)\(slices)"
+                } ?? "-"
                 print("  \(ticket.ticket) [\(ticket.health)] \(ticket.reason) | \(progress) | \(ticket.summary ?? "-")")
                 print("      linear: \(ticket.url?.absoluteString ?? "-")  pr: \(ticket.prURL?.absoluteString ?? "-")")
             }
+        }
+        if !overview.doneToday.isEmpty {
+            print("\ndone today:")
+            for done in overview.doneToday {
+                let time = done.finishedAt.formatted(date: .omitted, time: .shortened)
+                print("  \(done.ticket) \(done.status) at \(time) · \(done.title ?? "-") | pr: \(done.prURL?.absoluteString ?? "-")")
+            }
+        }
+    }
+
+    /// Renders the panel offscreen, as it looks when opened, to a PNG.
+    @MainActor static func snapshot(root: URL, to path: String, dark: Bool) {
+        _ = NSApplication.shared
+        let view = PanelView()
+            .environmentObject(Store(root: root))
+            .background(Color(nsColor: .windowBackgroundColor))
+        let hosting = NSHostingView(rootView: view)
+        hosting.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = hosting
+        // Let the scroll view measure its content, then size to fit again.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        window.setContentSize(hosting.fittingSize)
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        do {
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            print("Saved \(path)")
+        } catch {
+            print("Couldn't save \(path): \(error)")
         }
     }
 }
