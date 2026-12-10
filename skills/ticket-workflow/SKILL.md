@@ -23,6 +23,8 @@ Reference files this workflow depends on, kept in this plugin so they're consist
 - **Interactive** (default) — a developer is in the session, and every gate below pauses for them.
 - **Auto** — started headless by the orchestrator, which passes `mode: auto`, the ticket ID, its **stack**, the worktree path (already on the ticket branch, cut from the epic), and a **state directory** for files that must outlive this run. Nobody is in the session to answer, so each gate becomes either a logged assumption or **parking** the ticket. Read [`references/agent-status.md`](../../references/agent-status.md) and [`references/escalation.md`](../../references/escalation.md) before Phase 1. Each phase below says what changes under **Auto mode**; where it says nothing, the phase runs as written.
 
+In auto mode, **stay in the worktree** for the whole run: never change directory out of it, not even into the state directory. Give state-directory files (`progress.md`, `pr-body.md`, …) their absolute paths. Workers' `git push`, `git merge` and `gh` work only from the worktree (see "Pushing" in `references/git.md`).
+
 In auto mode, create a Linear document only when the ticket asks for one as a deliverable, and say in the final comment which documents you created. Never edit an existing document — the feature document belongs to the orchestrator, the architecture document to the developer (see `references/architecture.md`). Reading any document is fine.
 
 ### Progress log
@@ -257,6 +259,6 @@ If the ticket has deployment tasks and a feature document, offer to add them to 
 **Auto mode:**
 
 1. Check `<state dir>/deployment-tasks.md` against the diff, per "Deployment tasks" in the stack's `stack.md` (for Rails: every migration and new rake task in it is listed), and the file says `None` if there are none. Never edit the feature document — the orchestrator adds the list there when the PR merges.
-2. Push the branch and open the PR against the epic branch, per `references/git.md`, attaching the screenshots. Every `git push` and `gh` command starts with `git` or `gh` and runs alone, with absolute paths: a `cd … &&` in front makes it run sandboxed, and GitHub refuses it. The PR body carries the same record as the final comment, plus every assumption from the ticket.
+2. Push the branch and open the PR against the epic branch, per "Pushing" and "Opening the PR" in `references/git.md`, attaching the screenshots. Every `git push` and `gh` command starts with `git` or `gh`, runs alone, and runs from the worktree: a `cd … &&` in front makes it run sandboxed, and `git -C` is denied. Absolute paths are for the files a command reads (`--body-file`, `--attach`), never for naming the repo. If a push is refused by a permission rule or the sandbox, follow the retry in "Pushing" before parking. The PR body carries the same record as the final comment, plus every assumption from the ticket.
 3. Post the final comment under a `**🤖 Agent — Complete**` heading, with the PR link at the top.
 4. Swap the label to `agent:pr-open` and exit. Linear moves the ticket to In Review when the PR opens.

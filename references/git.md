@@ -121,7 +121,14 @@ Run it exactly like that: **alone**, as the whole command. `git push`, `git fetc
 
 If a command needs files from another folder, give their absolute paths instead of changing into that folder. The same applies to every `gh` command below.
 
-The epic, root, and every other branch are read-only to this workflow. If a push is rejected, stop — interactive mode asks the developer; auto mode parks with `agent:needs-input`.
+**Workers push from inside the worktree.** A bare `git push` works on the repo of the shell's current directory, so it must be the worktree. Workers can't name the repo another way: `git -C`, `--git-dir` and `--work-tree` are denied to them, and so is running the push with the sandbox off. So:
+
+- **Never change directory** out of the worktree, not even into the state directory to write `progress.md` or `pr-body.md`: give those files' absolute paths instead. The state directory is inside another git repo, so a push from there pushes the wrong repo or fails.
+- **Before pushing**, if any earlier command changed directory, return first with `cd <worktree>` as a command of its own, then push.
+
+**A push or `gh` call refused by a permission rule or the sandbox isn't a rejection.** "Permission … has been denied", `sandbox proxy … user denied` and `deny network-outbound github.com` all mean the command's form was wrong, not that GitHub refused it. Run `pwd`; if it isn't the worktree, run `cd <worktree>` alone; then retry the command once in the exact form above. Park only if that retry is refused too, and quote both errors in the parking comment.
+
+The epic, root, and every other branch are read-only to this workflow. If GitHub rejects a push (non-fast-forward, protected branch, no access), stop — interactive mode asks the developer; auto mode parks with `agent:needs-input`.
 
 Interactive mode pushes at the Phase 8 gate. Auto mode pushes when it parks after implementation has started, and at the end of Phase 8.
 
