@@ -193,7 +193,7 @@ enum StateReader {
     /// and the quality gate, correctness check and wrap-up the rest.
     static func progress(_ run: [String]) -> StageProgress? {
         if run.contains(where: { $0.contains("· PR opened") }) {
-            return StageProgress(fraction: 1, stage: "PR opened")
+            return StageProgress(phase: 9, fraction: 1, stage: "PR opened")
         }
         guard let phaseLine = run.last(where: { match(#"Phase (\d)"#, in: $0) != nil }),
             let phase = match(#"Phase (\d)"#, in: phaseLine).flatMap({ Int($0[0]) })
@@ -202,20 +202,20 @@ enum StateReader {
         switch phase {
         case 1...4:
             let fractions = [1: 0.02, 2: 0.05, 3: 0.10, 4: 0.14]
-            return StageProgress(fraction: fractions[phase]!, stage: "Phase \(phase) · \(phaseNames[phase]!)")
+            return StageProgress(phase: phase, fraction: fractions[phase]!, stage: "Phase \(phase) · \(phaseNames[phase]!)")
         case 5:
             guard let sliceLine = run.last(where: { match(#"slice (\d+)/(\d+)"#, in: $0) != nil }),
                 let numbers = match(#"slice (\d+)/(\d+)"#, in: sliceLine),
                 let slice = Int(numbers[0]), let total = Int(numbers[1]), total > 0
-            else { return StageProgress(fraction: 0.15, stage: "Phase 5 · Implementation") }
+            else { return StageProgress(phase: 5, fraction: 0.15, stage: "Phase 5 · Implementation") }
             let done = sliceLine.contains("committed") ? slice : slice - 1
             return StageProgress(
-                fraction: 0.15 + 0.55 * Double(min(done, total)) / Double(total),
+                phase: 5, fraction: 0.15 + 0.55 * Double(min(done, total)) / Double(total),
                 stage: "Phase 5 · slice \(slice)/\(total)")
         default:
             let fractions = [6: 0.75, 7: 0.92, 8: 0.97]
             return StageProgress(
-                fraction: fractions[phase] ?? 0.97, stage: "Phase \(phase) · \(phaseNames[phase] ?? "")")
+                phase: phase, fraction: fractions[phase] ?? 0.97, stage: "Phase \(phase) · \(phaseNames[phase] ?? "")")
         }
     }
 
