@@ -75,6 +75,8 @@ On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
 - the maximum active workers: the orchestrator's setting (default 2), or 1 if a stack check said so
 - that the GitHub automation was confirmed, and when
 
+The orchestrator adds a `Mutation testing:` line once preflight passes (see "Mutation testing" in the orchestrate skill). Keep it when preflight rewrites the file.
+
 When the `Stacks:` line gains a repo later (a stack's second repo added to an existing project), run the checks for that repo — 4, 5, 7–10, its stack checks and the smoke test — and add its entry; the rest of the file stands.
 
 Later runs reuse this file and repeat only the cheap checks (1–4, 6, 8, 9, and for a BAU project, previous batch merged) unless a worker fails in a way that points at the saved setup.

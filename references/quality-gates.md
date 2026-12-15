@@ -25,7 +25,9 @@ The gate is **clean** when every check in the stack's table meets its "clean whe
 
 A check marked **experimental** in the stack's table is still being evaluated. Run it and report its result with the others, but it never makes the gate unclean, never counts as a retry, and never parks a ticket. If it can't run at all, report it as not run, with why. Its results are how the developer decides whether it stays.
 
-A tool the developer chose to skip for the project (auto mode records this at preflight) isn't run: report it as skipped in the baseline, the final comment, and the PR, never just leave it out.
+A tool the developer chose to skip for the project (auto mode records this at preflight) isn't run: report it as skipped in the baseline, the final comment, and the PR, never just leave it out. A skipped check never makes the gate unclean.
+
+In auto mode the developer can also turn mutation testing off for the tickets claimed in a run (see "Mutation testing" in the orchestrate skill). The worker's prompt says so. It's skipped the same way, except that it has no place in the baseline: its line in the final comment and the PR reads `Mutation score: skipped (developer's choice)`.
 
 ## Knowing a run has finished
 

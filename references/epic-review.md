@@ -109,7 +109,7 @@ For each repo with findings to fix — `<review state dir>` below is that repo's
    Run until every listed finding is fixed or skipped and summary.md is written, then exit.
    ```
 
-   Add any skipped quality tools as for a ticket's prompt (see "Worker prompt" in the orchestrate skill).
+   Add any skipped quality tools as for a ticket's prompt (see "Worker prompt" in the orchestrate skill). Mutation testing follows the setting saved in `project.md`, or `mutation: on` / `mutation: off` if it was passed with `review`; with neither, it's on. When it's off, add: `Mutation testing: off for this review, by the developer's choice. Don't run it; report the mutation score as "skipped (developer's choice)" in summary.md.`
 3. Start it: `<plugin root>/bin/start-worker <review worktree> <review state dir> <plugin root>`, and append `Review · fixing <n> findings · <repo>` to the review's `progress.md`.
 4. Wait for it: run `<plugin root>/bin/wait-for-worker <review state dir>` with `run_in_background`. You're notified when the fixer exits. Tell the developer it's running and that `bin/agent-status` shows its progress.
 
