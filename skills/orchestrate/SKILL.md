@@ -37,6 +37,8 @@ claude --settings <plugin root>/settings/orchestrator.json
 
 An optional `max_workers: <n>` after the project name sets how many workers may run at once (default 2), across all the project's repos: they share one Claude account's usage limits. The orchestrator never runs more than preflight allows for the project.
 
+An optional `mutation: on` or `mutation: off` after the project name settles whether this run's tickets get mutation testing. Without it, the first tick asks (see [Mutation testing](#mutation-testing)).
+
 Keep the session open while auto mode should run. Stopping the loop stops new work; workers already running finish their current run. The orchestrator stops its own loop once the project is finished (step 7).
 
 `/bishop:orchestrate "<Linear project name>" review [<stack ID>]` — with `review` after the project name — doesn't tick: it runs an epic review straight away, per `references/epic-review.md`, of the named stack's repo, or of every repo whose epic changed since its last review when no stack is named. Run it without a loop, after stopping any loop for the project.
@@ -51,7 +53,7 @@ Everything the orchestrator knows between ticks is in Linear or on disk, never i
   status.json                       tickets, labels and links for the menu bar app, rewritten every tick
   worktrees/<TICKET-ID>/            one git worktree per ticket, in the repo of the ticket's stack
   <TICKET-ID>/
-    worker.md                       stack, repo, branch, epic branch, worktree, session ID, crash count, run count
+    worker.md                       stack, repo, branch, epic branch, worktree, mutation testing on/off, session ID, crash count, run count
     prompt.md                       the worker's first prompt
     run-<n>.json, run-<n>.stderr    output of each worker run
     pid                             PID of the running worker, while one runs
@@ -73,7 +75,7 @@ echo "$(date +%H:%M) · Claimed · <ticket branch>" >> <ticket state dir>/progre
 
 Do these in order. Each step reads the state the previous step left, so a crash mid-tick is repaired by the next tick.
 
-1. **Preflight** — if `project.md` doesn't exist, run `references/preflight.md` in full and stop this tick if anything is ❌. Otherwise repeat only its cheap checks.
+1. **Preflight** — if `project.md` doesn't exist, run `references/preflight.md` in full and stop this tick if anything is ❌. Otherwise repeat only its cheap checks. Once it passes, on the first tick after the loop starts, settle [mutation testing](#mutation-testing) before going on to step 2.
 2. **Reap** — find workers that have stopped since the last tick, and work out why.
 3. **Clean up** — for tickets that reached QA or Done.
 4. **Resume** — tickets a developer has responded to.
@@ -83,6 +85,30 @@ Do these in order. Each step reads the state the previous step left, so a crash 
 8. **Offer epic reviews** — for each stack whose tickets have all finished since its epic was last reviewed.
 
 Steps 4 and 5 share the worker slots: resumes go first, so work already underway finishes before new work starts. A slot is a **running** worker — a ticket parked on a 🔴 label holds no slot.
+
+## Mutation testing
+
+Mutation testing is usually the slowest quality check, so the developer chooses, each time they start the loop, whether the tickets claimed in that run get it. It's **on** unless they say otherwise. One answer covers every stack in the project.
+
+**Is this a new start?** Every tick runs with the same arguments, so compare this run's ID with the one saved in `project.md`. The run ID is the session ID (`printenv CLAUDE_CODE_SESSION_ID`, run alone) plus the loop's job ID: in `CronList`, the job whose prompt is this skill for this project, or `none` if there isn't one. A different ID, or none saved, means the loop has just been started, whether in a new session or again in the same one. So does a `mutation:` argument that differs from the saved setting. A self-paced loop has no job, so starting one again in the same session keeps the saved setting unless `mutation:` is passed.
+
+**On a new start**, settle the setting, then save it in `project.md` with the run ID, replacing the previous line:
+
+```markdown
+Mutation testing: <on | off> · run <session ID>/<job ID or none>
+```
+
+- **`mutation: on` or `mutation: off` was passed**: use it, without asking.
+- **Every repo's mutation tool is already skipped for the project** (recorded at preflight): don't ask. Save `on`; the project's skips still apply.
+- **Otherwise**, ask with `AskUserQuestion`: "Run mutation testing on the tickets claimed in this run?"
+  - **Yes** (first, as the default): each ticket's quality gate includes mutation testing.
+  - **No, skip it**: faster tickets. The other checks still run, and each PR says mutation testing was skipped.
+
+  If the developer dismisses the question or gives no clear answer, it's **on**.
+
+**On any later tick**, use the saved setting and don't ask.
+
+**It applies to tickets as they're claimed.** Step 5 records the setting in the ticket's `worker.md` and writes it into its prompt, and the ticket keeps it until it's cleaned up: never change it on a resume, whatever this run's setting is. A Rejected ticket claimed again is a new claim, so it takes the current setting. Epic reviews use the setting saved in `project.md` (see `references/epic-review.md`).
 
 ## Starting a worker
 
@@ -191,7 +217,7 @@ Skip this step while the project is paused or no slot is free.
    2. **Claim it** — one `save_issue` call that sets the status to In Progress and swaps `agent:claimable` for `agent:planning`. If the swap fails, someone changed the ticket in the meantime: skip it this tick.
    3. **Name the branch** per `references/git.md`, summarising the ticket's title. For a Rejected ticket, use the `_feedback_` form, summarising what the developer's rejection comments ask for.
    4. **Create the worktree** from the epic branch (for a BAU project, the open batch's epic; add the ticket to that batch's `Tickets:` line in the BAU document), in the ticket's repo, per the auto mode section of `references/git.md`, then do the stack's setup, per "At claim" in the stack's `environment.md` (for Rails: copy in the gitignored files and create per-worker databases).
-   5. **Write `worker.md` and `prompt.md`**, from the template below, recording the epic branch in `worker.md`, and append `Claimed · <ticket branch>` to `progress.md`.
+   5. **Write `worker.md` and `prompt.md`**, from the template below, recording the epic branch and this run's mutation testing setting in `worker.md`, and append `Claimed · <ticket branch>` to `progress.md`.
    6. **Start the worker.**
 
 ### Worker prompt
@@ -212,13 +238,13 @@ Use the bishop:ticket-workflow skill in auto mode to work Linear ticket <TICKET-
 Run until you park the ticket or open the PR, then exit.
 ```
 
-Fill in the stack's block from the ticket's repo's entry in `project.md` (a stack with several repos has one entry for each, and they can differ). If `project.md` lists skipped quality tools, add: `Skipped for this project by the developer: <tools>. Don't run them; report them as skipped in the baseline and the PR.` For a Rejected ticket, add to the ticket line: `This is rework after QA: the developer's comments since the last merge are the scope.`
+Fill in the stack's block from the ticket's repo's entry in `project.md` (a stack with several repos has one entry for each, and they can differ). If `project.md` lists skipped quality tools, add: `Skipped for this project by the developer: <tools>. Don't run them; report them as skipped in the baseline and the PR.` If mutation testing is off for this run (see [Mutation testing](#mutation-testing)), add: `Mutation testing: off for this ticket, by the developer's choice. Don't run it at any point, including after a resume; report the mutation score as "skipped (developer's choice)" in the final comment and the PR.` For a Rejected ticket, add to the ticket line: `This is rework after QA: the developer's comments since the last merge are the scope.`
 
 Screenshots come in the stack's block, which lists each target that isn't opted out as ready or `not ready: <reason>`. Screenshots are mandatory for UI changes: a target that isn't ready doesn't stop the claim (planning needs no device), but the worker flags it in its plan and parks if it's still not ready when it captures. If `project.md` says `gh` has no `--attach`, replace them all with `Screenshots: skipped: gh can't attach images (upgrade gh)`.
 
 ## Step 6 — Report
 
-End the tick with one short summary: each ticket the orchestrator is tracking with its current state, then `running <n>/<max>`, how many tickets wait on a developer (🔴), and the pause end time if paused. Mention anything the tick couldn't do (a worktree git refused to remove, a ❌ preflight check).
+End the tick with one short summary: each ticket the orchestrator is tracking with its current state, then `running <n>/<max>`, how many tickets wait on a developer (🔴), whether mutation testing is on or off for new tickets, and the pause end time if paused. Mention anything the tick couldn't do (a worktree git refused to remove, a ❌ preflight check).
 
 Then write the status file, below. Write it every tick, even one stopped by a ❌ preflight check: its age is how the menu bar app tells that the orchestrator has stopped ticking.
 

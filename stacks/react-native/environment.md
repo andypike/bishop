@@ -298,6 +298,8 @@ Environment: run every command on the host, from your worktree, with <package ma
 Never run `expo start`, `expo run`, `expo prebuild`, EAS commands, cache resets, or project recipes that wrap them. Metro runs only inside `rn-capture`.
 ```
 
+When mutation testing is off for the ticket (see "Mutation testing" in the orchestrate skill), leave out the Stryker line.
+
 When a screenshot target is ready, add:
 
 ```markdown

@@ -369,7 +369,7 @@ Docker: put this prefix in front of every Ruby/Rails command — tests, RuboCop,
 <test prefix>
 ```
 
-For a `DATABASE_URL` project, add the development prefix after the test prefix, introduced as: `Development database — only for db:prepare and migrations, never for tests:`. Add the mutation testing settings (see "Mutation testing" above): if the mutation prefix differs from the test prefix, add it, introduced as `Mutation testing — run Evilution and its database setup through this prefix instead (coverage off):`; then either `Before each Evilution run in Phase 6, copy the test database once per job: <per-job database command>, then pass --jobs <n>.` or `Run Evilution with --jobs 1: this project's test database isn't copied per job.`
+For a `DATABASE_URL` project, add the development prefix after the test prefix, introduced as: `Development database — only for db:prepare and migrations, never for tests:`. Unless mutation testing is off for the ticket (see "Mutation testing" in the orchestrate skill), add the mutation testing settings (see "Mutation testing" above): if the mutation prefix differs from the test prefix, add it, introduced as `Mutation testing — run Evilution and its database setup through this prefix instead (coverage off):`; then either `Before each Evilution run in Phase 6, copy the test database once per job: <per-job database command>, then pass --jobs <n>.` or `Run Evilution with --jobs 1: this project's test database isn't copied per job.` When it's off, add none of these, and leave Evilution out of the block's list of commands.
 
 When `browser` screenshots are ready, add:
 

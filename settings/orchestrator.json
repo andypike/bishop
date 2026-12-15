@@ -38,6 +38,7 @@
       "Bash(ls *)",
       "Bash(date *)",
       "Bash(echo *)",
+      "Bash(printenv CLAUDE_CODE_SESSION_ID)",
       "mcp__claude_ai_Linear__get_issue",
       "mcp__claude_ai_Linear__list_issues",
       "mcp__claude_ai_Linear__list_comments",

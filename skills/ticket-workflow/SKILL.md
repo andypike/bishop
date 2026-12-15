@@ -218,8 +218,8 @@ Follow `references/quality-gates.md` and the stack's `quality-gates.md` exactly 
 **Auto mode:** the gate is a hard stop, with no developer to decide which findings matter:
 
 - **Code review findings**: verify each against the real source before acting. Fix the real ones; record inaccurate ones as rejected, with what you checked. A finding whose fix would change the approved plan is an escalation trigger, not a fix.
-- **Mutation survivors**: kill each meaningful survivor with a test; record equivalent mutants as such.
-- The gate is **clean** as `references/quality-gates.md` defines it: every check meets its "clean when" in the stack's table, and every valid finding and meaningful survivor is resolved.
+- **Mutation testing**: if your prompt says it's off for this ticket, don't run it, here or in any later re-run of these checks; report it as skipped, per `references/quality-gates.md`. Otherwise, kill each meaningful survivor with a test, and record equivalent mutants as such.
+- The gate is **clean** as `references/quality-gates.md` defines it: every check that isn't skipped meets its "clean when" in the stack's table, and every valid finding and meaningful survivor is resolved.
 - If it isn't clean, fix in Phase 5 style (test first where behaviour changes, commit), then re-run the affected checks. That's one retry. After **two** retries, if the gate still isn't clean, park with `agent:gate-failed` (see `references/escalation.md`).
 - Keep every finding's outcome (fixed, added, rejected, already-approved) for Phase 8.
 
