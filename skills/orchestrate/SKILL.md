@@ -41,7 +41,7 @@ An optional `mutation: on` or `mutation: off` after the project name settles whe
 
 Keep the session open while auto mode should run. Stopping the loop stops new work; workers already running finish their current run. The orchestrator stops its own loop once the project is finished (step 7).
 
-`/bishop:orchestrate "<Linear project name>" review [<stack ID>]` — with `review` after the project name — doesn't tick: it runs an epic review straight away, per `references/epic-review.md`, of the named stack's repo, or of every repo whose epic changed since its last review when no stack is named. Run it without a loop, after stopping any loop for the project.
+`/bishop:orchestrate "<Linear project name>" review [<stack ID>] [design]` — with `review` after the project name — doesn't tick: it runs an epic review straight away, per `references/epic-review.md`, of the named stack's repo, or of every repo whose epic changed since its last review when no stack is named. With `design` at the end, it only compares the screens with their designs and looks for duplicate components (see `references/visual-pass.md`). Run it without a loop, after stopping any loop for the project.
 
 ## State
 
@@ -320,9 +320,9 @@ Each stack's tickets merge into the epic branch in that stack's repo, so a repo'
 - none of them has a worker running;
 - every one of their `worker.md` files is marked cleaned up.
 
-For each finished stack whose repo's epic has changed since its last review (see "Reviews" in `references/epic-review.md`; `git -C <checkout> fetch origin <epic branch>` first, running it alone), offer an **epic review** of that repo, per "Offering it" there: a code review of the whole epic, with the developer choosing which findings to fix as new commits on it. Offer one stack at a time; a stack already reviewed or declined at its current epic isn't asked again, so later ticks skip it.
+For each finished stack whose repo's epic has changed since its last review (see "Reviews" in `references/epic-review.md`; `git -C <checkout> fetch origin <epic branch>` first, running it alone), offer an **epic review** of that repo, per "Offering it" there: a code review of the whole epic, plus a visual pass over its screens when it changes UI, with the developer choosing which findings to fix as new commits on it. Offer one stack at a time; a stack already reviewed or declined at its current epic isn't asked again, so later ticks skip it.
 
-The review runs in this session, so no ticks run while the question is open or the code review runs: the other stacks' workers carry on, but nothing reaps, resumes or claims until it ends. While its fixers run, the session waits in the background and ticks run again; they leave the review's worktrees and `epic-review-*` folders alone (a fixer's `pid` isn't a ticket's), count running fixers against `max_workers`, and skip offering a repo whose review is in progress. Nothing else changes the reviewed repo's epic meanwhile, since its stack has no tickets left. When the project has finished (step 7), the loop is already stopped; otherwise it carries on afterwards.
+The review runs in this session, so no ticks run while the question is open or the code review runs: the other stacks' workers carry on, but nothing reaps, resumes or claims until it ends. While its visual pass or fixers run on their own, the session waits in the background and ticks run again; they leave the review's worktrees and `epic-review-*` folders alone (a fixer's `pid` isn't a ticket's), count running fixers against `max_workers`, and skip offering a repo whose review is in progress. Nothing else changes the reviewed repo's epic meanwhile, since its stack has no tickets left. When the project has finished (step 7), the loop is already stopped; otherwise it carries on afterwards.
 
 ## Usage limits
 
