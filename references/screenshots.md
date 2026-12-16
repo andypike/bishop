@@ -17,6 +17,29 @@ A **target** is something that can capture screens: for Rails, `browser`; for Re
 
 Each target captures one or more **views**: the browser captures `desktop` and `mobile`, at the widths in the stack's file, and each simulator or emulator captures one phone. Every captured step produces one image per view.
 
+## Screen width
+
+Phone screens are captured **390 points wide** by default. A build is easiest to compare with its design when both are the same width. The usual width for phone designs changes as new devices come out, so it's a setting for each repo, in `~/.bishop/screenshots.json`:
+
+```json
+{ "acme/shop-app": { "width": 402 } }
+```
+
+No `width` means 390. A `width` in the file is the developer's decision, even when it's 390 or differs from the designs: follow it, and don't raise the difference again.
+
+**A width that doesn't match never stops a ticket.** It isn't a failed capture, a target that isn't ready, or a question in the plan.
+
+**When the designs are another width.** In Phase 2, when the ticket links to designs, read the width of their frames (`get_metadata` gives it, for Figma). If the repo has no `width` set and the designs differ from the width a view captures:
+
+- **A target that can be any width** (a browser): capture the matching view at the designs' width, and say so in the plan's journey. There's nothing to set up.
+- **A target with a fixed width** (a simulator): capture at 390, and list it under the plan's **Assumptions**: the designs' width, the width being captured, the setup steps for a matching device (in the stack's `environment.md`), and that setting the repo's `width`, to either number, settles it for later tickets. In interactive mode, offer to set it up or save the choice now. In auto mode, never change the file or a device.
+
+**When no device has the width.** Capture on the ready device closest to it. Setting up a matching one can happen at any time, alongside the work.
+
+Take a ticket's before and after images at the same width, on the same device, even if a better match is set up in between.
+
+When the images aren't at the designs' width, say so in one line under the PR's table: `Captured at 390 wide; the designs are 375 wide.` A phone-width difference changes how much room flexible parts have and where text wraps. It doesn't explain a wrong colour, font size, icon or order.
+
 ## When a ticket gets screenshots
 
 A ticket gets screenshots when its plan touches any of the stack's UI paths. Every target that isn't opted out captures, unless the plan exempts it.
@@ -49,6 +72,7 @@ A plan that touches UI paths gets a **Screenshots** section. It describes a **jo
 ## Screenshots
 
 Targets: browser (desktop, mobile)
+Width: mobile 390
 Data: an admin, signed in, with two orders (one exported)
 
 1. `orders` — open Orders from the menu → **capture**
@@ -58,6 +82,7 @@ Data: an admin, signed in, with two orders (one exported)
 
 - **Step names** are short, lowercase and hyphenated. They name the images and the PR rows.
 - **Data** says what the journey needs to exist. The stack's file says where that data comes from: Rails builds it with factories in the test database; React Native uses what's already on staging.
+- **Width** is the width phone screens are captured at, per [Screen width](#screen-width).
 - **Targets** lists every target that isn't opted out. A target exempted for this ticket is listed with its reason (`android: exempt, endpoint not on staging yet`), so the developer agrees it with the rest of the plan. A target that isn't ready yet is listed as `not ready: <reason>`, flagged in the plan's questions: it has to be fixed before Phase 5, or exempted.
 
 The developer approves the journey at the plan gate with the rest of the plan. In auto mode, it's part of the plan-for-approval comment.
@@ -86,7 +111,7 @@ Every target is on unless the developer opts out. Opt-outs are recorded in `~/.b
 { "acme/shop-web": { "browser": "off" } }
 ```
 
-A missing file, or a repo or target missing from it, means on. The file is per developer, because whether a target works depends on their machine.
+A missing file, or a repo or target missing from it, means on. The file is per developer, because whether a target works depends on their machine. It also holds the repo's `width` (see [Screen width](#screen-width)).
 
 **Readiness.** Each target has a readiness check in the stack's `environment.md`.
 

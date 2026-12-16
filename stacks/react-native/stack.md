@@ -44,7 +44,7 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
 
 - **UI paths**: the app's screens, components, navigation, styles and theme files, images and fonts, and the translation file. In a typical Expo app: `app/screens`, `app/components`, `app/navigators`, `app/theme`, `app/i18n`, `assets`, and `App.tsx`. Read the paths from the project's layout, and treat any `*.styles.ts` or `styles.ts` file as UI wherever it is.
 - **Targets**, each the development build on a device kept for screenshots, capturing one view, the phone at its own screen size:
-  - `ios`, on an iOS simulator: view `ios`;
+  - `ios`, on an iOS simulator of the repo's screen width (see "Screen width" in `references/screenshots.md`): view `ios`;
   - `android`, on an Android emulator: view `android`.
 - **When not to capture**:
   - the ticket relies on a backend change that isn't on staging yet: the screens would show errors, not the change.

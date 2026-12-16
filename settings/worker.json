@@ -180,7 +180,7 @@
         "~/.orbstack/run/docker.sock",
         "~/.docker/run/docker.sock"
       ],
-      "allowedDomains": ["storage.googleapis.com", "registry.npmjs.org"]
+      "allowedDomains": ["storage.googleapis.com", "registry.npmjs.org", "www.figma.com"]
     }
   }
 }

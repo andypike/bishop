@@ -3,8 +3,9 @@
 # development build on the screenshot devices: installs the packages in the
 # ticket's checkout and commits them, then, if the app's native fingerprint
 # changed, builds both platforms on EAS in parallel and installs each build on
-# its screenshot device (the `Screenshots` simulator, emulator-5580), under the
-# same device lock as rn-capture. Prints a comment to paste into the ticket.
+# its screenshot devices (every `Screenshots` or `Screenshots <width>`
+# simulator, emulator-5580), under the same device lock as rn-capture. Prints a
+# comment to paste into the ticket.
 #
 # <ticket> is an auto mode ticket ID (PL-32): the worktree is found under
 # ~/.bishop/projects/*/worktrees/<ticket>, and the script refuses while that
@@ -298,15 +299,22 @@ lock() {
 
 unlock() { rm -rf "$lock_dir"; lock_dir=""; }
 
-install_ios() {
-  local udid app
-  udid=$(xcrun simctl list devices -j | node -e '
+# The UDID of every simulator kept for screenshots, one per line: there can be
+# one per screen width.
+screenshot_simulators() {
+  xcrun simctl list devices -j | node -e '
     let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
-      const d = Object.values(JSON.parse(s).devices).flat().find(d => d.name === "Screenshots" && d.isAvailable)
-      console.log(d ? d.udid : "")
-    })')
-  if [ -z "$udid" ]; then
-    log "no simulator named Screenshots: set it up per \"Screenshots\" in stacks/react-native/environment.md"
+      const d = Object.values(JSON.parse(s).devices).flat()
+        .filter(d => /^Screenshots( \d+)?$/.test(d.name) && d.isAvailable)
+      if (d.length) console.log(d.map(d => d.udid).join("\n"))
+    })'
+}
+
+install_ios() {
+  local udids udid app status=0
+  udids=$(screenshot_simulators)
+  if [ -z "$udids" ]; then
+    log "no simulator named Screenshots <width>: set it up per \"Screenshots\" in stacks/react-native/environment.md"
     return 1
   fi
   say "Downloading the iOS build"
@@ -319,20 +327,28 @@ install_ios() {
   app=$(find "$work_dir/ios" -maxdepth 3 -name "*.app" -type d | head -1)
   [ -n "$app" ] || { log "no .app in the iOS build"; return 1; }
 
+  for udid in $udids; do
+    install_on_simulator "$udid" "$app" || status=1
+  done
+  return $status
+}
+
+install_on_simulator() {
+  local udid=$1 app=$2
   lock "$udid" || return 1
   xcrun simctl boot "$udid" >/dev/null 2>&1   # already booted is fine
   # Installing over the app keeps its data, so the staging sign-in survives.
   if ! xcrun simctl install "$udid" "$app"; then
     unlock
-    log "couldn't install the build on the Screenshots simulator"
+    log "couldn't install the build on simulator $udid"
     return 1
   fi
   unlock
   if ! xcrun simctl get_app_container "$udid" "$ios_id" >/dev/null 2>&1; then
-    log "the build isn't on the Screenshots simulator after installing it"
+    log "the build isn't on simulator $udid after installing it"
     return 1
   fi
-  say "Installed on the Screenshots simulator ($udid)"
+  say "Installed on simulator $udid"
 }
 
 android_booted() {

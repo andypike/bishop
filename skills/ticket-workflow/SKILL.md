@@ -16,6 +16,7 @@ Reference files this workflow depends on, kept in this plugin so they're consist
 - [`references/git.md`](../../references/git.md) — epic and ticket branches, per-slice commits, pushing, and opening the PR. Read this before Phase 5 — nothing gets written until the branch is settled.
 - [`references/architecture.md`](../../references/architecture.md) — what the feature's architecture document settles, and how a ticket raises a change to it. Read this in Phase 1 when the ticket links to one.
 - [`references/screenshots.md`](../../references/screenshots.md) — before and after screenshots of the UI the ticket changes, for the PR and the final comment. Read this in Phase 2 when the stack has a **Screenshots** section; the capture commands are in the stack's `environment.md`.
+- [`references/design.md`](../../references/design.md) — how the ticket uses its designs: finding and fetching their images and icons. Read this in Phase 2 when the ticket links to any designs.
 - [`references/web-guidance.md`](../../references/web-guidance.md) — looking up how the web platform does a piece of UI today, with the `modern-web-guidance` skill, before planning and building it. Read this in Phase 2 when the stack has a **Web guidance** section.
 
 ## Modes
@@ -130,6 +131,7 @@ Read-only exploration of the target codebase:
 - **Tool detection**: check which of the stack's tools are configured, per "Tool detection" in the stack's `quality-gates.md`. If something's missing, flag it and ask before adding it as a dev dependency.
 - **Environment detection**: work out where and how commands run, per the stack's `environment.md` (for Rails: the compose file, the Compose CLI, and the app service). Every command from here on — baseline capture included — runs that way.
 - **Screenshots**: if the stack has a Screenshots section and the ticket looks likely to touch its UI paths, run the readiness check for each target that isn't opted out, and ask once about any that isn't ready (set it up now, exempt it for this ticket for one of the reasons in "Exemptions", or opt out for this repo), per `references/screenshots.md`. Screenshots are mandatory for UI changes: a target can only be left out with an agreed reason.
+- **Designs**: if the ticket links to designs, list every image, logo and icon they show, find each in the repo or download it, per "Assets" in `references/design.md`, and compare the designs' width with the screenshots', per "Screen width" in `references/screenshots.md`.
 - **Web guidance**: if the stack has a Web guidance section and the ticket looks likely to touch its web paths, check the `modern-web-guidance` skill is available, and note the project's Baseline target (its `.mwgrc`, or Widely available), per `references/web-guidance.md`. If the skill isn't available, carry on without it and say so in the plan.
 
 **As soon as investigation is far enough along to know what to run, kick off baseline metric capture in the background** (every check in the stack's table except mutation testing — commands in the stack's `quality-gates.md`). These can be slow; don't block the conversation on them. Mutation testing is *not* run here — there's no diff yet to mutate against.
@@ -153,6 +155,8 @@ Work through logic gaps, technical architecture, and order of operations with th
 Keep a running **decision log**: a short bullet list of what was decided and why, including any explicit scope calls ("X is out of scope for this ticket"). Its first line is the stack.
 
 If the plan touches the stack's UI paths, the plan includes a **Screenshots** section: the journey, its data, the targets, and any exemption with its reason, per "The journey, in the plan" in `references/screenshots.md`. It's agreed at this gate with the rest of the plan.
+
+If the ticket has designs, the plan names each asset it uses and where it comes from. An asset that can't be had is a question, never an assumption (see "When an asset can't be had" in `references/design.md`).
 
 If the plan touches the stack's web paths, search the web guidance for each piece of UI it builds, and have the plan name the platform feature each one uses and the Baseline target it works to, per "When it's used" in `references/web-guidance.md`. A polyfill or other new dependency a guide suggests is part of the plan, or it isn't added.
 
