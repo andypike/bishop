@@ -25,6 +25,7 @@ Gather everything before forming opinions:
 
 - **The feature brief** — what the feature should achieve, who it's for, and why. If the user hasn't given one, ask for it; this whole workflow hangs off it.
 - **Supporting material**, in whatever form the user has it: file paths, pasted text, URLs, Linear documents/issues, prototypes (code, screenshots, Figma links), meeting or discussion notes. Read all of it. Use whichever tools fit the source (`Read` for files and images, available MCP connectors for Linear/Figma/notes tools, `WebFetch` for public URLs). If something can't be read, say so rather than working around it silently.
+- **The designs**, if there are any: the Figma file or other source, and which parts of it are final. Ask when the feature has UI and no designs were supplied. The answer is the feature document's `Designs:` line: where they are, or `none`. With `none`, skip every design step below.
 - **The Linear team and project** the tickets belong to. The project is the feature's boundary: one project holds one feature's tickets, its feature document, and its epic branch, and the orchestrator only ever claims tickets from the project it was started for. Every ticket in this plan therefore goes in this one project. Look the project up via the Linear MCP tools and confirm it with the user — if the name is ambiguous or not found, ask rather than guessing. If the project doesn't exist yet, ask before creating it.
 - **An existing feature document** in that project. If one exists, this plan extends that feature: reuse its epic branch and add to its ticket list rather than starting a second feature in the same project.
 - **Existing issues in that project.** List them. Some of the feature may already be ticketed, done, or in progress; the plan has to account for that rather than duplicate it.
@@ -41,6 +42,7 @@ Start by **choosing the stacks and repos**. Run this skill from the client folde
 
 - What already exists that the feature builds on (models, associations, controllers, views, jobs, integrations) and what is genuinely new.
 - Existing patterns the tickets should follow — don't plan new abstractions where a suitable one already exists.
+- For a feature with designs: every screen and state they show, and every component they're made of. Read them as "Reading the design" in `references/design.md` describes. For each design component, find what implements it in the code and compare their values, and note any that are wrong, missing or built more than once.
 - Risky or unclear areas: data migrations on large tables, external services, permissions/authorization, anything shared with other features.
 - Natural seams for slicing: where the first end-to-end path through the feature could go, and what can be layered on after it.
 
@@ -53,6 +55,7 @@ Work through the feature with the user until the scope is clear enough to slice.
 - Gaps and ambiguities in the brief, and any conflicts found between sources in Phase 1.
 - Scope: what's in, what's explicitly out, and what's deferred to later.
 - Behaviour that spans tickets: roles and permissions, error and empty states, notifications, data rules.
+- What the designs leave open or contradict: the order of lists, what's open or selected at first, when an item moves, what links lead to, what animates, missing empty, error and loading states, and places where two frames disagree. Collect the ones for the designer into one list the user can send.
 - Cross-cutting technical choices that would otherwise be re-decided in every ticket (where new code lives, which existing pattern to follow).
 - The **epic branch** name, `epic/<feature_snake_name>` (see `references/git.md`), the same in every repo. Propose one derived from the feature name; skip this when Phase 1 found an existing feature document, which already names it.
 
@@ -83,6 +86,7 @@ Take the tickets in working order and write each one out in full using the ticke
 While fleshing out a ticket:
 
 - Write acceptance criteria as observable behaviour, specific enough that `ticket-workflow`'s correctness check can verify the finished diff against them.
+- For a ticket with UI, fill in its **Design** section, then **check the words against the design**: open each linked node and go through the behaviour and criteria line by line. Look for an order, label, default, menu or element that differs, and anything in the design the ticket doesn't mention. Settle each with the user: correct the ticket, or record an agreed difference. A question for the designer goes in **Gaps**.
 - Pull in the parts of the supplied material and decision log that apply to this ticket. The ticket should make sense to someone who hasn't read the feature document.
 - Technical notes point at what the investigation found (relevant files, patterns to follow, risks) — they guide, they don't prescribe the implementation.
 - If a ticket turns out bigger than one slice, or something that belongs in another ticket keeps creeping in, stop and revisit the breakdown with the user rather than letting it grow.
@@ -108,6 +112,7 @@ Before anything goes to Linear, review the tickets and the architecture as a who
 - **Overlap**: no two tickets build the same thing.
 - **Ownership**: every component, table, column, and endpoint in the architecture is introduced by exactly one ticket, and every ticket that uses one is blocked by the ticket that introduces it.
 - **Contract**: when the feature spans stacks, every endpoint an app ticket calls is in the API contract, introduced by a backend ticket that the app ticket is blocked by, and earlier in the working order.
+- **Design**: every screen and state in the designs belongs to a ticket or is written down as out of scope; every UI ticket has its Design section; and every design component has one code component and one owner in the architecture.
 - **Dependencies**: blocked-by links are only where one ticket genuinely needs another first, and there are no cycles.
 - **Out of scope**: everything deferred is written down, so it isn't lost.
 

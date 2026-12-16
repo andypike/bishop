@@ -27,9 +27,10 @@ Do this before drafting the plan. A screenshot of a design shows what's there; i
 
 1. **Find every screen and state** the ticket covers, and note each one's node.
 2. **Read exact values** for each: `create_session`, then `get_figma_skill` (`figma-design-to-code`), then `get_design_context` on each component and screen. Read the component itself as well as the screen it sits on, and its description, which often says how it should behave. Use `get_screenshot` to see the whole, and `get_motion_context` and `get_interaction_context` for what moves and what opens what.
-3. **Match each component** to one in the codebase. Open the code and compare its values with the design's: a component with the right name can still be wrong. Use it, or change it where it's wrong, rather than building another like it.
+3. **Match each component** to one in the codebase. Open the code and compare its values with the design's: a component with the right name can still be wrong. Use it, or change it where it's wrong, rather than building another like it. The architecture document's **Component map** says which to use, when it has one; "Shared components" in `references/architecture.md` says when a separate one is right.
 4. **Find the assets**, as in [Assets](#assets).
-5. **Compare the ticket with the design.** Where they disagree (an order, a label, a missing element, a menu one has and the other doesn't), it's a question.
+5. **Work out how each state will be captured**, per "States and accounts" in `references/screenshots.md`.
+6. **Compare the ticket with the design.** Where they disagree (an order, a label, a missing element, a menu one has and the other doesn't), it's a question.
 
 ## In the plan
 
@@ -43,13 +44,19 @@ A plan for a ticket with designs has a **Design** section:
 | Add sheet | 12:34 | `BottomSheet` (existing; its background changes) | bg `bgBase`; radius 40; title semibold 14/20 `fgPrimary`; handle 32×3 `fgDisabled`; padding 16 |
 | Sheet row | 12:56 | `SheetRow` (new) | height 62; gap 20; icon 18; border `borderSubtle` |
 
-Screens and states: sheet open (12:30), sheet with an error (12:40)
+| State | Design node | How it's captured |
+| --- | --- | --- |
+| Sheet open | 12:30 | `complete` account; tap "+" |
+| Sheet with an error | 12:40 | can't be produced on staging: question 2 |
+
 Order and defaults: qualification, role, programme; nothing selected
 Motion: none
 Assets: `briefcase` icon, from node 12:60, new
 Differences: none
 ```
 
+- **Component** says whether each one exists, changes or is new. A new component that resembles an existing one needs its reason here: what's significantly different.
+- **States** has every state the design shows for this ticket, not only the ones that are easy to reach. One that can't be captured is a question.
 - **Values** names the theme token for each value, with the number where there's no token. A design value with no matching token is worth a question: it may be a new token or a slip in the design.
 - **Differences** lists anything the build would leave out, add, swap or do differently. Each one is also in **Questions**. **A difference from the design is never an assumption**, however small or sensible: the person who'd object is the designer, and they don't read assumptions.
 - In the screenshots journey, each captured step names its design node, so the images can be paired.
@@ -98,6 +105,7 @@ Once the gate is clean and the after screenshots are taken, invoke the `design-c
 - the design links and nodes, with the screen or state each shows;
 - the changed files and the base ref;
 - the after screenshots' folder, with each target and its width. Say that a target without the design's width, or any Android target, is for **obvious faults only**. A phone capture at the repo's chosen width gets the full check;
+- the plan's table of states, with the image for each, and any state a person agreed to check in code only;
 - the stack, and the path to its `stack.md`;
 - the ticket, the approved plan, and the decision log with every accepted difference.
 

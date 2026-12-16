@@ -101,6 +101,8 @@ xcrun simctl install <udid> "$(xcrun simctl get_app_container <other udid> com.e
 
 Sign in to staging, which needs the simulator on screen once: `open -a Simulator --args -CurrentDeviceUDID <udid>`. Start Metro from the checkout the usual way, open the app, sign in, then stop Metro, quit the Simulator app, and boot the simulator headless again. The sign-in stays in the app's data.
 
+**One simulator per account.** When the app needs signing in, switching accounts usually takes a code or password a worker doesn't have. So keep a simulator for each account the project needs (see "States and accounts" in [`references/screenshots.md`](../../references/screenshots.md)), named `Screenshots <width> <account>`, such as `Screenshots 390 new`. Install the development build on each, sign each in once, and list them in `~/.bishop/screenshots.json`. Keep one signed out for the sign-in screens. `rn-native-deps` updates them all, and installing over an app keeps its sign-in. One Android emulator is usually enough, signed in to the fullest account, since exact comparison happens on iOS.
+
 **3. `android`: an emulator for screenshots**, an AVD named `Screenshots`, kept apart from the developer's for the same reason. The screen width setting doesn't apply to it: sizes are compared with the design on iOS. Any current phone and system image will do: `avdmanager list device` and `sdkmanager --list_installed` show what's there.
 
 ```bash
@@ -198,6 +200,8 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
    - **Wait for each screen before capturing it**: `extendedWaitUntil` something only that screen shows, then wait for any loading indicator to go, then `waitForAnimationToEnd`. Maestro reads the screen's accessibility labels, not its pixels, so a label can be there before it's drawn.
    - **Match the way Maestro does.** A text selector is a regular expression that must match a whole label: `"Order #1001.*"`, not `"Order #1001"`, when the label goes on. Prefer the project's `testID`s (`id:`) where it has them. To see the labels on screen, run `maestro --udid <device> hierarchy` while the app is open. Labels can differ between platforms; where they do, match both (`"Export|EXPORT"`), or use a `testID`.
    - **Close what the journey opens**, such as a sheet or a dialog, before going on, unless the next step is inside it.
+   - **Never put `takeScreenshot` inside a `runFlow` with a `when` condition.** If the condition isn't met, Maestro skips it and still passes. Assert the state first (`extendedWaitUntil` something only that state shows), so the flow fails when it isn't there.
+   - **One flow per account.** When the journey uses several accounts, write `journey-<account>.yaml` for each, and run each on that account's device, into its own folder: each run clears the earlier images for its view. Then copy the images into `<media>/before` or `<media>/after`.
    - **Name each screenshot** `<nn>-<step>-${VIEW}`, as `rn-capture` keeps Maestro's names.
    - **The before run** uses the same flow, minus the steps the base code can't reach (a new screen, or a button the ticket adds). Those steps are recorded as new.
 
@@ -209,7 +213,7 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 
    - **`<checkout>`**: the repo checkout at the code to capture. Metro serves whatever is checked out there, and reads its `.env`, so the app talks to staging.
    - **`<port>`**: in interactive mode, 8090, or the next free port, since the developer's own Metro usually has 8081. A worker uses the port in its prompt.
-   - **`<device>`**: the screenshot simulator's UDID for `ios`, or `emulator-5580` for `android`. A UDID means iOS; anything else is an adb serial.
+   - **`<device>`**: the screenshot simulator's UDID (the one signed in to the account the flow needs) for `ios`, or `emulator-5580` for `android`. A UDID means iOS; anything else is an adb serial.
    - **`<env file>`**, only when the checkout has no `.env` of its own (a worker's worktree): `rn-capture` copies it in as `.env` for Metro, and deletes it when the capture ends.
    - **`<media>/before`** or **`<media>/after`**: the images land there with their flow names (`01-orders-ios.png`, `01-orders-android.png`), next to `rn-capture`'s logs (`metro.log`, `maestro.log`, and Maestro's own output under `maestro/`, one folder per run). Each run first deletes the images for its own view, so a capture repeated into the same folder leaves only that run's images for that view; the other view's are kept. Only the images are linked from the PR.
 
@@ -243,7 +247,7 @@ rn-native-deps ~/code/acme/shop-app expo-clipboard              # interactive: a
 3. **Installs and commits:** `npx expo install <packages>`, which picks the versions the SDK expects, shows the diff, and commits it all as `<TICKET-ID>: Add <packages>`. It doesn't push: the worker pushes with its own commits.
 4. **Stops there when nothing native changed.** It compares the project's native fingerprint (`@expo/fingerprint`, which `expo` ships) before and after the install. A JavaScript-only package leaves it unchanged, and the builds on the devices still work.
 5. **Builds both platforms on EAS** with those profiles, in parallel, and waits: usually 10–25 minutes. EAS builds, not local ones, because they're all signed with the same key, so installing one over another keeps the app's data and its staging sign-in.
-6. **Installs each build on its screenshot device**, holding the device's lock (the same one `rn-capture` takes), so it never swaps the app mid-capture. Every simulator named `Screenshots` or `Screenshots <width>` gets the iOS build, so none is left on an old one. It boots each simulator, or starts the `Screenshots` emulator headless, if it isn't running. If the Android install fails on the signature, because the app there came from a local build, it uninstalls the app and installs again, then prints how to sign in to staging once more.
+6. **Installs each build on its screenshot device**, holding the device's lock (the same one `rn-capture` takes), so it never swaps the app mid-capture. Every simulator named `Screenshots`, `Screenshots <width>` or `Screenshots <width> <account>` gets the iOS build, so none is left on an old one. It boots each simulator, or starts the `Screenshots` emulator headless, if it isn't running. If the Android install fails on the signature, because the app there came from a local build, it uninstalls the app and installs again, then prints how to sign in to staging once more.
 7. **Checks each device** with the readiness check above, then prints a comment to paste into the ticket.
 
 If one platform's build fails, it still installs the other, says which failed, and exits 1. Run it again for that platform with no packages: `rn-native-deps --platform ios ENG-123` builds and installs without installing anything. The same form rebuilds after any other native change, such as the Expo config or its plugins. Its logs and downloads are in `<ticket state dir>/native-deps/` in auto mode, and in `$TMPDIR/<TICKET-ID>/native-deps/` otherwise.

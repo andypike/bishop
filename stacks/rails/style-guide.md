@@ -102,6 +102,7 @@ Some projects predate this guide and won't meet it. That's expected — the goal
 
 - Views render data. No calculations, queries, or complex conditionals.
 - Use presenters to display logic. Instantiate in controller, use in view.
+- Look for an existing partial or component before writing one, and extend it when it's close. Keep a separate one only when the UI is significantly different.
 - Extract repeated markup into partials. Pass data via `locals:`, not instance variables.
 - Helpers for simple formatting only (dates, currencies). If longer than 5 lines, use a presenter.
 - Turbo: return `status: :unprocessable_entity` on failed forms. Keep Stimulus controllers small

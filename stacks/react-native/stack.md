@@ -51,7 +51,7 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
 
   A ticket that needs a new build is still captured: the before capture runs on the build already on the devices, and `rn-native-deps` puts the new one there before the after capture (see "Native dependencies" in [`environment.md`](./environment.md)).
 
-  A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there.
+  A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there, or that it adds and then removes. The plan says which account shows each state, per "States and accounts" in `references/screenshots.md`.
 
 ## Design
 

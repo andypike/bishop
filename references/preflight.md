@@ -57,7 +57,7 @@ For each entry in the `Stacks:` line — each repo, with its stack — run the "
 
 - **Quality tools** — a missing tool is ❌, with two ways forward: add it, or **skip that tool for this project**. A test framework can't be skipped. Record skipped tools in the project state; the orchestrator tells every worker, and workers report them as skipped in the baseline and the PR rather than silently leaving them out. Auto mode can't ask for permission to add a dependency mid-ticket, which is why this is settled up front.
 - **One worker** — a stack check that says the project runs with one worker caps the project's maximum active workers at 1.
-- **Screenshots** — for a stack with a Screenshots section, read `~/.bishop/screenshots.json` (see "Opting out" in `references/screenshots.md`), then run the readiness check for each target that isn't opted out for the stack's repo. A target that isn't ready is ⚠️, never ❌: "set it up, or opt out". List the opted-out targets as ✅ opted out. Read the repo's screen width from the same file (390 when there's none), and ⚠️ when no ready device has it, naming the closest one that will be used and the setup steps for a matching one, per "Screen width" in `references/screenshots.md`. A width is never ❌, and never makes a target not ready.
+- **Screenshots** — for a stack with a Screenshots section, read `~/.bishop/screenshots.json` (see "Opting out" in `references/screenshots.md`), then run the readiness check for each target that isn't opted out for the stack's repo. A target that isn't ready is ⚠️, never ❌: "set it up, or opt out". List the opted-out targets as ✅ opted out. Read the repo's screen width from the same file (390 when there's none), and ⚠️ when no ready device has it, naming the closest one that will be used and the setup steps for a matching one, per "Screen width" in `references/screenshots.md`. A width is never ❌, and never makes a target not ready. Read the repo's accounts too (see "States and accounts" there), and run the target's readiness check on each account's device: ⚠️ for one that isn't ready. For a stack whose data comes from a server, ⚠️ when there are no accounts listed: workers will ask in their plans for any state the signed-in account doesn't show.
 
 ## Headless agent
 
@@ -73,6 +73,7 @@ On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
   - what "Project state" in the stack's `environment.md` lists;
   - quality tools skipped for this project;
   - each screenshot target: ready, not ready (and why), or opted out
+  - the accounts for screenshots, each with its state, its devices, and whether each device is ready
   - the screen width for screenshots, and whether it's the default or set for the repo
 - where the designs are, from the `Designs:` line, or `none`, or that it isn't recorded
 - whether `gh` has `--attach`

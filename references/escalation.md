@@ -43,13 +43,13 @@ And one from keeping an open PR mergeable (see "Resolving merge conflicts" in th
 
 And one from screenshots, which are mandatory for UI changes (see `references/screenshots.md`):
 
-11. **Screenshot capture failed** — a before or after capture failed on a target the plan didn't exempt, after one retry with the journey fixed: the device isn't ready, the app won't load, it isn't signed in, or a step can't be reached. Park with `agent:needs-input` before going further (the before capture before the first slice, the after capture before the PR), naming the target, the step, the error, and the likely fix. On resume, retry the capture first.
+11. **Screenshot capture failed** — a before or after capture failed on a target the plan didn't exempt, after one retry with the journey fixed: the device isn't ready, the app won't load, it isn't signed in, a step can't be reached, or an image the plan listed is missing or shows the wrong state. Park with `agent:needs-input` before going further (the before capture before the first slice, the after capture before the PR), naming the target, the step, the error, and the likely fix. On resume, retry the capture first.
 
 And one from the ticket's designs (see "Assets" in `references/design.md`):
 
 12. **Design asset missing** — an image, illustration, logo or icon in the design can't be downloaded or isn't usable, and the plan didn't settle what to use instead. Park with `agent:needs-input`, naming the asset, its Figma node and the error. Never substitute a gradient, a hand-drawn icon or a similar asset without approval.
 
-13. **Design differences remain** — the design check still finds differences that need a person: ones the design doesn't settle, or ones two rounds of fixes didn't clear, or it couldn't open the design. Park with `agent:needs-input`, using the comment in "Acting on it" in `references/design.md`. The developer or the designer can answer.
+13. **Design differences remain** — the design check still finds differences that need a person: ones the design doesn't settle, or ones two rounds of fixes didn't clear, a state with no screenshot that nobody agreed to skip, or it couldn't open the design. Park with `agent:needs-input`, using the comment in "Acting on it" in `references/design.md`. The developer or the designer can answer.
 
 ## Before parking
 
