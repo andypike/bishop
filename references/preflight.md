@@ -21,7 +21,9 @@ Run every check, then report them all together, so the developer can fix everyth
    - started in a repo's checkout: detect that repo's stack, announce it, and 🔧 add the line under `Epic branch:`, with the checkout's GitHub repo;
    - started in a client folder: ask the developer which of its repos the project uses, detect each one's stack, and 🔧 add the line once they've confirmed it.
 
-   **BAU project:** instead of a feature document, it has a BAU document with a `Stacks:` line, and no `Epic branch:` line. If it has no BAU document, work out its stacks as for a missing `Stacks:` line above, then 🔧 create the document from the template, with a one-line summary taken from the project's description and an empty **Batches** section. Never ❌ for a missing document.
+   It also has a `Designs:` line: where the designs are, or `none` (see "When it applies" in `references/design.md`). If it has none, ask the developer once, with `AskUserQuestion`, whether the project has designs, and 🔧 add the line under `Stacks:`. Never ❌: if they don't answer, carry on without the line, and workers ask on each UI ticket that has no design. When the designs are in Figma, ⚠️ if the Figma connector isn't available: those tickets' workers will park at the plan gate.
+
+   **BAU project:** the `Designs:` line goes in its BAU document. Instead of a feature document, it has a BAU document with a `Stacks:` line, and no `Epic branch:` line. If it has no BAU document, work out its stacks as for a missing `Stacks:` line above, then 🔧 create the document from the template, with a one-line summary taken from the project's description and an empty **Batches** section. Never ❌ for a missing document.
 2. **Architecture** — the project has an architecture document (see `references/architecture.md`), linked from the feature document, with every section filled in and no placeholder ticket identifiers left in "Introduced by". ❌ if it's missing or incomplete: workers running in parallel need the shared design to build against. The fix is `feature-planning`'s "Adding architecture to an existing project".
 
    **BAU project:** skipped (✅ not needed). Its tickets are unrelated, so there's no shared design.
@@ -72,6 +74,7 @@ On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
   - quality tools skipped for this project;
   - each screenshot target: ready, not ready (and why), or opted out
   - the screen width for screenshots, and whether it's the default or set for the repo
+- where the designs are, from the `Designs:` line, or `none`, or that it isn't recorded
 - whether `gh` has `--attach`
 - the maximum active workers: the orchestrator's setting (default 2), or 1 if a stack check said so
 - that the GitHub automation was confirmed, and when

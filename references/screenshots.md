@@ -77,9 +77,10 @@ Data: an admin, signed in, with two orders (one exported)
 
 1. `orders` — open Orders from the menu → **capture**
 2. `order` — open the first order
-3. `export-dialog` — click Export, choose CSV → **capture**
+3. `export-dialog` — click Export, choose CSV → **capture** (design 12:34)
 ```
 
+- **Design nodes**, for a ticket with designs: each captured step names the frame it should match. A step with no design says `no design`.
 - **Step names** are short, lowercase and hyphenated. They name the images and the PR rows.
 - **Data** says what the journey needs to exist. The stack's file says where that data comes from: Rails builds it with factories in the test database; React Native uses what's already on staging.
 - **Width** is the width phone screens are captured at, per [Screen width](#screen-width).
@@ -147,6 +148,16 @@ gh pr edit <number> --body-file <body file> --attach <file> --attach <file> …
 ```
 
 If that fails too, replace the table in the body with a skip line (`Screenshots skipped: upload failed`) and carry on.
+
+**With designs**, add a **Design** column before the others, holding each step's design:
+
+```markdown
+| Step | Design | Before | After |
+| --- | --- | --- | --- |
+| Export dialog (desktop) | ![Design: export-dialog](<media>/design/03-export-dialog.png) | New | ![After: export-dialog, desktop](<media>/after/03-export-dialog-desktop.png) |
+```
+
+Save each design image as `media/design/<nn>-<step>.png`: export its frame with `download_assets` at scale 2, then download it as in "Fetching from Figma" in `references/design.md`. A design supplied as an image is copied there. Attach each file once, even when several rows link it. A step with no design has `—`.
 
 ### Linear
 

@@ -237,6 +237,8 @@ It only reads files under `~/.bishop`: each worker's `progress.md`, and the `sta
 - `skills/statement-of-work/SKILL.md` — writes a client-facing Statement of Work for a planned Linear project and publishes it as a Design artifact.
 - `references/statement-of-work/sow-template.dc.html` — the Kyan SoW layout the skill fills in (one A4 Design board).
 - `agents/correctness-checker.md` — subagent that checks the final diff against the original ticket and decision log. Runs on Opus at high effort.
+- `agents/design-checker.md` — subagent that compares a finished UI change with its design and lists every difference. Any left after two rounds of fixes blocks the ticket until the developer or designer decides. Runs on Opus at high effort.
+- `references/design.md` — how tickets follow their designs, for every stack: reading exact values, assets, the plan's Design section, and the design check. Skipped for projects with no designs.
 - `agents/code-review-runner.md` — subagent that runs the built-in `code-review` skill against the diff. Also runs on Opus at high effort, so review quality doesn't depend on the main session's model.
 - `stacks/` — everything specific to a tech stack, one folder per stack, so the workflows themselves don't depend on one. `stacks/README.md` lists the supported stacks, what each must provide, and how to add one.
 - `references/stack-selection.md` — how each ticket's stack is chosen (its `stack:*` label, the feature document's `Stacks:` line, or detection) and announced.

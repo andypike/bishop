@@ -38,6 +38,14 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
   Each view captures the full page height.
 - **When not to capture**: nothing beyond the generic rules. A journey's data comes from factories (or fixtures) in the test database, so a screen needs nothing on any server.
 
+## Design
+
+Per [`references/design.md`](../../references/design.md). Where visual values live, and what to follow when reading them:
+
+- **Values** are in the classes on the markup (views, partials, ViewComponents) and the stylesheets. With Tailwind, the theme is in its CSS `@theme` block or `tailwind.config.js`: follow a class to the value it has in this project, since the theme can override the defaults.
+- **Computed styles settle it.** Inherited styles, the browser's defaults and class order all change what's rendered. When the markup doesn't settle a value, read the computed style in the screenshot journey's browser.
+- **Widths.** A design usually covers one phone and one desktop width. Compare each with the view captured at its width, and don't report what happens between them unless the design shows it.
+
 ## Web guidance
 
 Per [`references/web-guidance.md`](../../references/web-guidance.md).

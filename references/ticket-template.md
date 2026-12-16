@@ -65,6 +65,7 @@ The Linear document created in the project, linked from every ticket.
 
 Epic branch: epic/<feature_snake_name>
 Stacks: <stack ID> — <GitHub owner/repo>
+Designs: <Figma file or other link, or none>
 Architecture: [<Feature name> — Architecture](<architecture document URL>)
 
 ## Summary
@@ -120,6 +121,7 @@ A BAU project has a short **BAU document** in place of a feature document, and n
 
 Type: BAU
 Stacks: <stack ID> — <GitHub owner/repo>
+Designs: <Figma file or other link, or none>
 
 ## Summary
 

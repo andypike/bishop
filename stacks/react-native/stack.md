@@ -53,6 +53,16 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
 
   A journey's data comes from whatever the staging API has for the signed-in account, so a journey can only show data that's already there.
 
+## Design
+
+Per [`references/design.md`](../../references/design.md). Where visual values live, and what to follow when reading them:
+
+- **Values** are in each component's `styles.ts` and in props passed at the call site (an icon's size, a text's type or font). Tokens are in the theme folder.
+- **Scaled sizes.** Many apps pass sizes through a helper that scales them by the screen's width (`normalize(16)`). Compare the number before scaling with the design's. Check which sizes are scaled and which aren't, and the width the helper is based on.
+- **Text.** Follow a text style to the font it renders. React Native needs the right font *family* for a weight, so a style named semibold that sets no family may fall back to the regular font.
+- **Library defaults.** A bottom sheet, tab bar or picker brings its own handle, padding and colours. What the app doesn't set is still what's on screen, so check the library's defaults.
+- **Platforms.** Exact sizes are checked on iOS. Shadows, fonts and system controls differ on Android, so it's checked for obvious faults only.
+
 ## Web guidance
 
 None. A React Native app renders native views, not HTML and CSS, so the guides in [`references/web-guidance.md`](../../references/web-guidance.md) don't apply, even though the app is written in TypeScript. Don't invoke the `modern-web-guidance` skill in this stack, whatever its description says about JavaScript.
