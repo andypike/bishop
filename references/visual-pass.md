@@ -20,7 +20,7 @@ Say in the review's report what was skipped and why, in one line.
 
 **A target that isn't ready**: check each of the stack's screenshot targets before starting, per its readiness check. If one isn't, ask the developer whether to set it up now or check the screens from the code alone. Never go ahead without images unasked.
 
-**How much to cover.** A large epic has many screens, and each group of them is a design check of its own. As a guide, 18 states of one screen took about 20 minutes and cost about $15. Before starting, tell the developer how many tickets changed UI, and ask whether to cover everything or only some screens or tickets first. Whatever is left out is listed in the report as not covered, never implied to match.
+**How much to cover.** A large epic has many screens, and each group of them is a design check of its own. As a guide, 18 states of one screen took about 20 minutes. Before starting, tell the developer how many tickets changed UI, and ask whether to cover everything or only some screens or tickets first. Whatever is left out is listed in the report as not covered, never implied to match.
 
 ## Starting it
 
