@@ -174,6 +174,9 @@ Closes <TICKET-ID> — <Linear ticket URL>
 ## Screenshots
 <the before and after table and any skip lines, per references/screenshots.md; omit the section when the ticket had no Screenshots section>
 
+## Design check
+<the result, accepted differences and fixes, or the skip line, per "Showing the result" in references/design.md>
+
 ## Quality metrics (baseline → after)
 <the lines in the stack's Metrics section (stacks/<stack>/quality-gates.md); a skipped tool says "skipped">
 

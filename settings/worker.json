@@ -48,6 +48,7 @@
       "mcp__claude_ai_Figma__get_figma_skill",
       "mcp__claude_ai_Figma__get_code_connect_map",
       "mcp__claude_ai_Figma__get_motion_context",
+      "mcp__claude_ai_Figma__get_interaction_context",
       "mcp__claude_ai_Figma__download_assets",
       "mcp__claude_ai_Claude_Docs__read",
       "Bash(rn-capture *)",

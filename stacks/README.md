@@ -61,6 +61,10 @@ A stack that can capture its UI adds a **Screenshots** section to two files, per
   - **Capture**: how a journey becomes images in the media folder.
   - **Worker mode**: what keeps parallel captures apart.
 
+### Optional: Design
+
+A stack with a UI adds a **Design** section to `stack.md`, per [`references/design.md`](../references/design.md). It says where the stack's visual values live, and what to follow to find the value that's really rendered. The design check itself is the same for every stack.
+
 ### Optional: Web guidance
 
 A stack whose tickets build web UI (HTML, CSS, browser JavaScript) adds a **Web guidance** section to `stack.md`, per [`references/web-guidance.md`](../references/web-guidance.md). Without it, its tickets don't use web guidance; a stack that isn't web UI can say so in a section of its own, as React Native does, so the skill isn't picked up by mistake.

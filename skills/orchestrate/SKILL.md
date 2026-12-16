@@ -231,6 +231,7 @@ Use the bishop:ticket-workflow skill in auto mode to work Linear ticket <TICKET-
 - repo: <owner/repo> — the only repo you work in.
 - worktree: <worktree> (your current directory), on branch <ticket branch>, cut from <epic branch>.
 - epic branch: <epic branch>
+- designs: <where the project's designs are | none | not recorded: ask when a UI ticket has none>
 - state directory: <ticket state dir>
 
 <the stack's block, per "Worker prompt" in the stack's environment.md>

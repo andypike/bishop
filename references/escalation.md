@@ -8,6 +8,8 @@ This file decides when to stop and ask. A target project's `CLAUDE.md` still gov
 
 An **assumption** is a decision the worker made that a reviewer could reasonably have made differently: a naming choice with no precedent, an edge case the ticket is silent on, a default value. Choices the style guide, the architecture document, the approved plan, or an existing codebase pattern already settle are not assumptions — just follow them.
 
+A difference from the ticket's design is never an assumption either: it's a question in the plan, or trigger 12 or 13 after it (see `references/design.md`).
+
 Post assumptions to the ticket as they're made, grouping those from the same slice into one comment:
 
 ```markdown
@@ -47,6 +49,8 @@ And one from the ticket's designs (see "Assets" in `references/design.md`):
 
 12. **Design asset missing** — an image, illustration, logo or icon in the design can't be downloaded or isn't usable, and the plan didn't settle what to use instead. Park with `agent:needs-input`, naming the asset, its Figma node and the error. Never substitute a gradient, a hand-drawn icon or a similar asset without approval.
 
+13. **Design differences remain** — the design check still finds differences that need a person: ones the design doesn't settle, or ones two rounds of fixes didn't clear, or it couldn't open the design. Park with `agent:needs-input`, using the comment in "Acting on it" in `references/design.md`. The developer or the designer can answer.
+
 ## Before parking
 
 Once implementation has started, leave the branch in a state the developer can pick up:
@@ -68,6 +72,8 @@ Every parking comment opens with a `**🤖 Agent — …**` heading. On resume, 
 **Slices** — <the ordered TDD slices>
 
 **Screenshots** — <the journey, its data and targets, per references/screenshots.md, with any exempt target and its reason, and any target not ready yet (also a question below); or "none: no UI changes". Omit for a stack without screenshots>
+
+**Design** — <the design section, per "In the plan" in references/design.md; or "none: no UI changes", "none: project has no designs", or "no design linked" (also a question below)>
 
 **Decisions** — <decision log: what was decided and why, including scope calls>
 

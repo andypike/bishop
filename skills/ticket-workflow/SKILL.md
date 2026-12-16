@@ -16,7 +16,7 @@ Reference files this workflow depends on, kept in this plugin so they're consist
 - [`references/git.md`](../../references/git.md) — epic and ticket branches, per-slice commits, pushing, and opening the PR. Read this before Phase 5 — nothing gets written until the branch is settled.
 - [`references/architecture.md`](../../references/architecture.md) — what the feature's architecture document settles, and how a ticket raises a change to it. Read this in Phase 1 when the ticket links to one.
 - [`references/screenshots.md`](../../references/screenshots.md) — before and after screenshots of the UI the ticket changes, for the PR and the final comment. Read this in Phase 2 when the stack has a **Screenshots** section; the capture commands are in the stack's `environment.md`.
-- [`references/design.md`](../../references/design.md) — how the ticket uses its designs: finding and fetching their images and icons. Read this in Phase 2 when the ticket links to any designs.
+- [`references/design.md`](../../references/design.md) — how the ticket follows its designs, and the design check at the end of Phase 6. Read this in Phase 2 when the ticket links to designs or is likely to touch the UI.
 - [`references/web-guidance.md`](../../references/web-guidance.md) — looking up how the web platform does a piece of UI today, with the `modern-web-guidance` skill, before planning and building it. Read this in Phase 2 when the stack has a **Web guidance** section.
 
 ## Modes
@@ -42,6 +42,7 @@ Each line is the time, the phase, then what's happening, separated by ` · `. Ap
 - **Baseline**: when it starts and when it's done.
 - **Each slice** in Phase 5: started (its number out of the total, and its name), red, green, committed.
 - **Each quality gate check** in Phase 6, before it runs and with its result: `Phase 6 · <check> · running`, then its result, e.g. `Phase 6 · Evilution · 94% (3 survivors)`. Log a retry as `Phase 6 · retry 1/2`.
+- **The design check** at the end of Phase 6: running, then its result, e.g. `Phase 6 · design check · 4 clear, 1 to decide`, or `· matches`, or `· skipped: <reason>`. Log a fix round as `Phase 6 · design check · round 1/2`.
 - **The correctness check** in Phase 7: running, then its result.
 - **Screenshots**, before and after: running, then the result for each target, e.g. `Phase 6 · screenshots after · browser 4 images`, or `· browser skipped: <reason>`.
 - **Every exit**: `Parked · agent:needs-input · <the question, in a few words>`, or `PR opened · <PR URL>`.
@@ -82,7 +83,7 @@ The orchestrator also resumes a worker after its PR is open when the developer a
 4. **Failing checks**: read the failure with `gh pr checks <ticket branch> --repo <owner/repo>`, then `gh run view <run ID> --repo <owner/repo> --log-failed`. Reproduce it locally through the stack's prefix before changing anything. CI's environment can differ from yours (database config, environment variables, missing services), so find the difference rather than skipping the test.
 5. Make each change Phase 5 style, with a test first where behaviour changes, and commit each item separately as `<TICKET-ID>: <what the review asked for>`.
 6. Run the full test suite, plus the Phase 6 checks for the files you touched. Fix failures Phase 5 style; after two attempts, park with `agent:gate-failed`.
-7. If the change alters what a screenshot shows, retake the after screenshots and replace them in the PR body with `gh pr edit`. Otherwise leave the PR body alone.
+7. If the change alters what a screenshot shows, retake the after screenshots, run the design check again if the ticket has designs (a reviewer's own request that departs from the design counts as accepted), and replace the images in the PR body with `gh pr edit`. Otherwise leave the PR body alone.
 8. Push the ticket branch. Post the comment below on the PR with `gh pr comment <ticket branch> --repo <owner/repo> --body-file <file>`, and the same text on the Linear ticket.
 9. Log `Review feedback · addressed`, and swap the label to `agent:pr-open`.
 
@@ -131,7 +132,7 @@ Read-only exploration of the target codebase:
 - **Tool detection**: check which of the stack's tools are configured, per "Tool detection" in the stack's `quality-gates.md`. If something's missing, flag it and ask before adding it as a dev dependency.
 - **Environment detection**: work out where and how commands run, per the stack's `environment.md` (for Rails: the compose file, the Compose CLI, and the app service). Every command from here on — baseline capture included — runs that way.
 - **Screenshots**: if the stack has a Screenshots section and the ticket looks likely to touch its UI paths, run the readiness check for each target that isn't opted out, and ask once about any that isn't ready (set it up now, exempt it for this ticket for one of the reasons in "Exemptions", or opt out for this repo), per `references/screenshots.md`. Screenshots are mandatory for UI changes: a target can only be left out with an agreed reason.
-- **Designs**: if the ticket links to designs, list every image, logo and icon they show, find each in the repo or download it, per "Assets" in `references/design.md`, and compare the designs' width with the screenshots', per "Screen width" in `references/screenshots.md`.
+- **Designs**: if the ticket is likely to touch the UI, work out which row of "When it applies" in `references/design.md` it's in. If it has designs, read their exact values and match each component to the code, per "Reading the design" there. Then list every image, logo and icon they show, find each in the repo or download it, per "Assets" in `references/design.md`, and compare the designs' width with the screenshots', per "Screen width" in `references/screenshots.md`.
 - **Web guidance**: if the stack has a Web guidance section and the ticket looks likely to touch its web paths, check the `modern-web-guidance` skill is available, and note the project's Baseline target (its `.mwgrc`, or Widely available), per `references/web-guidance.md`. If the skill isn't available, carry on without it and say so in the plan.
 
 **As soon as investigation is far enough along to know what to run, kick off baseline metric capture in the background** (every check in the stack's table except mutation testing — commands in the stack's `quality-gates.md`). These can be slow; don't block the conversation on them. Mutation testing is *not* run here — there's no diff yet to mutate against.
@@ -156,7 +157,7 @@ Keep a running **decision log**: a short bullet list of what was decided and why
 
 If the plan touches the stack's UI paths, the plan includes a **Screenshots** section: the journey, its data, the targets, and any exemption with its reason, per "The journey, in the plan" in `references/screenshots.md`. It's agreed at this gate with the rest of the plan.
 
-If the ticket has designs, the plan names each asset it uses and where it comes from. An asset that can't be had is a question, never an assumption (see "When an asset can't be had" in `references/design.md`).
+If the ticket has designs, the plan has a **Design** section, per "In the plan" in `references/design.md`: the components, their values, states, order, motion and assets. Anything the build would leave out, add or do differently from the design is a question, never an assumption. So is a UI ticket with no design, unless the project has none. An asset that can't be had is a question, never an assumption (see "When an asset can't be had" in `references/design.md`).
 
 If the plan touches the stack's web paths, search the web guidance for each piece of UI it builds, and have the plan name the platform feature each one uses and the Baseline target it works to, per "When it's used" in `references/web-guidance.md`. A polyfill or other new dependency a guide suggests is part of the plan, or it isn't added.
 
@@ -186,7 +187,7 @@ This is the core loop, and it must stay small-batch — **never write the whole 
 1. Pick the smallest next slice of behavior (one method, one branch, one scenario — not "the whole feature").
 2. Write failing test(s) for *only* that slice, following the Testing section of the style guide.
 3. **Gate**: present the test(s) to the user for review before implementing anything. Wait for approval or feedback.
-4. Implement the minimal code to make those tests pass — simplest correct implementation, not the final polished version. Follow the stack's style guide. Before writing new HTML, CSS or browser JavaScript in the stack's web paths, retrieve its web guidance and follow it, per `references/web-guidance.md`.
+4. Implement the minimal code to make those tests pass — simplest correct implementation, not the final polished version. Follow the stack's style guide. For UI with a design, use the values in `design-spec.md`, and go back to the design for any it doesn't have rather than estimating. Before writing new HTML, CSS or browser JavaScript in the stack's web paths, retrieve its web guidance and follow it, per `references/web-guidance.md`.
 5. **Gate**: present the implementation for review.
 6. **Gate**: ask whether to commit this slice. If approved, re-check the branch (per `git.md`) and commit with a short, specific message.
 7. Repeat from step 1 until the ticket's behavior is covered.
@@ -219,6 +220,8 @@ Follow `references/quality-gates.md` and the stack's `quality-gates.md` exactly 
 
 **Once the gate is clean**, if the plan has a Screenshots section, take the **after** screenshots, per `references/screenshots.md`, and show them to the user. A failed capture on a target the plan didn't exempt stops the ticket, as for the before capture (trigger 11 in auto mode); the PR never opens with a failed capture in place of an image. If a later fix loops back through this phase, take them again.
 
+**Then the design check**, if the ticket has designs: invoke the `design-checker` agent (via the Agent tool), per "The design check" in `references/design.md`. Fix clear differences, for up to two rounds. Any difference left stops the ticket until the developer or the designer accepts it or says what to do; in auto mode, park (trigger 13 in `references/escalation.md`). Don't start Phase 7 until every difference is fixed or accepted.
+
 **Auto mode:** the gate is a hard stop, with no developer to decide which findings matter:
 
 - **Code review findings**: verify each against the real source before acting. Fix the real ones; record inaccurate ones as rejected, with what you checked. A finding whose fix would change the approved plan is an escalation trigger, not a fix.
@@ -232,7 +235,7 @@ Follow `references/quality-gates.md` and the stack's `quality-gates.md` exactly 
 Invoke the `correctness-checker` agent (via the Agent tool) once the quality gate is clean. Give it, in the prompt:
 
 - The full ticket (title, description, acceptance criteria, comments).
-- The decision log from Phase 3.
+- The decision log from Phase 3, with any differences from the design accepted since.
 - The architecture document, if the ticket has one.
 - The diff (or list of changed files + base ref) for this ticket.
 
@@ -252,6 +255,7 @@ Post a final comment on the ticket — this is the permanent record of what ship
   - Rejected — findings checked and found inaccurate, with what was actually verified (a hallucinated claim caught by reading the real source is worth recording so the pattern is visible later).
   - Already-approved — anything the review flagged that was in fact a decision made earlier in the ticket; note this so the record doesn't look like a contradiction.
 - **The correctness check's verdict** — including a second pass if the first one found gaps. A correctness check that finds nothing is worth stating explicitly ("no gaps found"), not omitting.
+- **The design check's result** — that it matches, each accepted difference and who accepted it, and what was fixed during the check; or the skip line. Per "Showing the result" in `references/design.md`.
 - **Architecture changes** — any approved departure from the architecture document, and whether the document has been updated. Omit when there were none.
 - **Deployment tasks** — every command this ticket needs run at deploy time (anything beyond deploying the code, per the stack's `stack.md`), one per line, per "Deployment tasks" in `references/ticket-template.md`. "None" when there are none.
 - **Screenshots** — the before and after table, with the images uploaded to Linear, and any skip lines, per "Uploading" in `references/screenshots.md`. Omit when the ticket had no Screenshots section.
