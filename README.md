@@ -205,7 +205,7 @@ If a ticket's PR stops merging cleanly because another ticket merged first, the 
 
 The orchestrator stops its loop by itself once every ticket in the project is in QA, Done or Canceled and its worktrees and databases are cleaned up. If a ticket is rejected after that, start it again.
 
-When it stops, it offers to **review the whole epic**. Each ticket's PR was reviewed alone, so this looks for what only shows across tickets. It runs the `code-review` skill at `xhigh` effort over the epic's full diff in each repo, plus, for a project spanning repos, a check that the app's API calls match what the backend built and the architecture's API contract. Then it shows you the findings with a recommendation for each. By default the recommended ones are fixed: an agent fixes them test first in a worktree, runs the quality gate, and the orchestrator pushes the commits straight onto the epic branch (fast-forward only). You can instead fix all of them, pick which to fix, or defer them, recording deferred findings as unreleased Linear tickets, in the feature document, or not at all. To review an epic at another time, run `/bishop:orchestrate "<Linear project name>" review`.
+When it stops, it offers to **review the whole epic**. Each ticket's PR was reviewed alone, so this looks for what only shows across tickets. It runs the `code-review` skill at `xhigh` effort over the epic's full diff in each repo, plus, for a project spanning repos, a check that the app's API calls match what the backend built and the architecture's API contract. When the epic changes UI, it also does a **visual pass**: an agent captures every screen and state the epic touches, compares each with its design, and looks for components built more than once. With no designs, it only looks for duplicates. You decide anything the design doesn't settle, or send it to the designer. Then it shows you the findings with a recommendation for each. By default the recommended ones are fixed: an agent fixes them test first in a worktree, runs the quality gate, and the orchestrator pushes the commits straight onto the epic branch (fast-forward only). You can instead fix all of them, pick which to fix, or defer them, recording deferred findings as unreleased Linear tickets, in the feature document, or not at all. To review an epic at another time, run `/bishop:orchestrate "<Linear project name>" review`, or add `design` at the end for the visual pass alone.
 
 ### BAU projects
 
@@ -261,6 +261,7 @@ It only reads files under `~/.bishop`: each worker's `progress.md`, and the `sta
 - `settings/orchestrator.json` — permissions for the orchestrator's session.
 - `bin/start-worker` — starts or resumes one auto mode agent in the background.
 - `references/epic-review.md` — the optional code review of a repo's whole epic once its stack's tickets have all merged, and how its findings get fixed.
+- `references/visual-pass.md` — the epic review's comparison of every screen with its design, and its search for duplicate components.
 - `bin/wait-for-worker` — waits for one auto mode agent to exit (used by the epic review).
 - `bin/agent-status` — a live view of where each auto mode agent is, from the progress logs they keep.
 - `apps/menubar/` — a macOS menu bar app showing the same, with Linear status, notifications and links.

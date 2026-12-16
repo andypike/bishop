@@ -10,6 +10,10 @@ It runs from the folder the orchestrator runs in, and every command names its re
 
 **BAU projects** review one batch at a time: the batch offered by step 8, or, for `review` run by hand, the open batch, falling back to the most recently finished one. Below, "the epic branch" means that batch's epic, and each batch's review is a separate line in the Reviews list.
 
+**Two parts.** The **code review** reads the epic's whole diff. The **visual pass** ([`references/visual-pass.md`](visual-pass.md)) compares every screen the epic touches with its design, and looks for components built more than once. Both run by default, and the visual pass skips what doesn't apply: a repo with no UI changes, or screens in a project with no designs.
+
+`/bishop:orchestrate "<project>" review [<stack ID>] design` runs the visual pass alone, for a project whose code has been reviewed, or whose designs matter most right now. Everything below applies to it except the code review and the cross-repo check.
+
 ## State
 
 ```
@@ -24,15 +28,20 @@ It runs from the folder the orchestrator runs in, and every command names its re
     pid                             the fixer's PID, while it runs
     baseline.md, summary.md         written by the fixer
     progress.md                     one line per step of the fixer
+  epic-review-<n>-<repo>-visual/    one per repo with a visual pass (see references/visual-pass.md)
+    prompt.md, run-<n>.json, pid    as for a fixer
+    inventory.md                    every screen and state, its design, its image and the result
+    media/after/, reports/          the images, and each design check's report
+    visual.md                       the pass's findings
 ```
 
 `<repo>` is the repo's name without its owner (`shop-app` for `acme/shop-app`).
 
-`project.md` keeps a **Reviews** list: one line per review with its number, date, the repos it covered and the epic SHA it reviewed in each, and the outcome (`in progress`, `declined`, `<n> fixed · <n> deferred`, or `fixes not pushed`). The orchestrator offers a repo's review only when its current epic SHA (`git -C <checkout> rev-parse origin/<epic branch>`) differs from the last one recorded for that repo, and no review of it is `in progress`. So a stack that finishes twice without new merges isn't asked twice, while one whose rework after a rejection has merged is.
+`project.md` keeps a **Reviews** list: one line per review with its number, date, the repos it covered and the epic SHA it reviewed in each, whether it was `design` only, and the outcome (`in progress`, `declined`, `<n> fixed · <n> deferred`, or `fixes not pushed`). The orchestrator offers a repo's review only when its current epic SHA (`git -C <checkout> rev-parse origin/<epic branch>`) differs from the last one recorded for that repo (a `design` only review doesn't count, since the code wasn't reviewed), and no review of it is `in progress`. So a stack that finishes twice without new merges isn't asked twice, while one whose rework after a rejection has merged is.
 
 ## Offering it
 
-Ask with `AskUserQuestion`, naming the stack, its epic branch, and how many tickets merged into it:
+Ask with `AskUserQuestion`, naming the stack, its epic branch, how many tickets merged into it, and whether it includes a visual pass:
 
 - **Review the epic** — add the review to the Reviews list as `in progress`, then run it, as below.
 - **Not now** — record `declined` for that repo, at its current epic SHA, in the Reviews list and end.
@@ -47,6 +56,10 @@ A review run with `review` rather than offered goes on the Reviews list as `in p
 Then create the next `epic-review-<n>` folder and append `Review · started · <repo> <short epic SHA>, …` to its `progress.md`.
 
 ## 2. Review
+
+**Visual pass** — start it first, for each repo it applies to, per [`references/visual-pass.md`](visual-pass.md). It runs on its own in the background while the code review runs here. Wait for both before reporting.
+
+**Code review** — skipped for a `design` only review.
 
 For each repo, invoke the `code-review` skill at **`xhigh`** effort on that repo's whole epic change: the diff from its merge-base to `origin/<epic branch>`, with files read from its review worktree. Say in the request that each ticket was already reviewed alone, so the most valuable findings are the ones only visible across tickets — but don't limit it to those. Run the repos one after another, not at once: each review fans out to many agents.
 
@@ -66,10 +79,15 @@ Write every finding to `findings.md`, numbered across all repos, then show the d
 
 - **Fix** — the review confirmed it (a verifier reproduced it or traced it in the source).
 - **Look** — plausible but unconfirmed, or a clean-up whose value is a judgement call.
+- **Decide** — a person has to choose before it can be fixed or left.
+
+Add the visual pass's findings from `visual.md`, numbered on from the code review's: **Clear** ones are **Fix**, **Decide** ones stay **Decide**, and **Duplicate** ones are **Fix** when they're the same thing twice and **Look** when that's a judgement call. Where the code review found the same duplicate, keep one. Start the visual part with its coverage line, and show the design and the build's value for each finding, with its image's path.
 
 Below the table, give the detail of each finding: what goes wrong and when, and the fix the review suggests.
 
-Then ask with `AskUserQuestion`:
+**Settle each Decide first.** Ask about each one, or each group that hangs on the same choice, with the recommendation first: **fix** (match the design), **accept** (keep the build), or **ask the designer**. Silence isn't acceptance. An accepted difference goes in the feature document's Decisions with who accepted it, so later checks don't raise it again. One for the designer becomes a deferred finding in a Linear ticket with the design and build images attached (per "Linear" in `references/screenshots.md`). A state that wasn't captured has its own choices: the developer sets up what it needs and it's captured before the review finishes, or they accept it being checked in code only.
+
+Then ask with `AskUserQuestion` about the rest:
 
 - **Fix the recommended ones** (first, as the default) — fix every **Fix** finding; defer every **Look**.
 - **Fix all** — fix every finding.
@@ -92,7 +110,7 @@ A headless fixer makes the fixes, one per repo with findings to fix, the same wa
 
 For each repo with findings to fix — `<review state dir>` below is that repo's fixer folder, `epic-review-<n>-<repo>/`, and `<review folder>` is the review's own `epic-review-<n>/`:
 
-1. Do the repo's stack's setup, per "At claim" in the stack's `environment.md`, using `review` as the ticket ID.
+1. Do the repo's stack's setup, per "At claim" in the stack's `environment.md`, using `review` as the ticket ID, unless the visual pass already did.
 2. Write `prompt.md`:
 
    ```markdown
@@ -103,11 +121,14 @@ For each repo with findings to fix — `<review state dir>` below is that repo's
    - stack: <stack ID> — use the files in <plugin root>/stacks/<stack ID>/.
    - repo: <owner/repo> — the only repo you work in.
    - findings to fix: numbers <list>, in <review folder>/findings.md. Ignore the others.
+   - designs: <where the project's designs are | none>; inventory and images: <visual state dir> (only when there are design findings)
 
    <the stack's block, per "Worker prompt" in the stack's environment.md, filled in with `review` as the ticket>
 
    Run until every listed finding is fixed or skipped and summary.md is written, then exit.
    ```
+
+   When there are design findings, add the screenshot width and account lines as in a ticket's prompt.
 
    Add any skipped quality tools as for a ticket's prompt (see "Worker prompt" in the orchestrate skill). Mutation testing follows the setting saved in `project.md`, or `mutation: on` / `mutation: off` if it was passed with `review`; with neither, it's on. When it's off, add: `Mutation testing: off for this review, by the developer's choice. Don't run it; report the mutation score as "skipped (developer's choice)" in summary.md.`
 3. Start it: `<plugin root>/bin/start-worker <review worktree> <review state dir> <plugin root>`, and append `Review · fixing <n> findings · <repo>` to the review's `progress.md`.
@@ -126,7 +147,7 @@ For each repo that had a fixer, read its `summary.md` and the fix branch's commi
   ```
 
   Run it alone. It only fast-forwards: if the epic moved since the review started, git rejects it — report that and leave the branch for the developer. Nothing is ever force-pushed.
-- **Gate not clean** — don't push. Show the developer what failed (from `summary.md`) and ask whether to push anyway or leave the branch for them to finish.
+- **Gate not clean, or a design finding still differs after its recheck** — don't push. Show the developer what failed (from `summary.md`) and ask whether to push anyway or leave the branch for them to finish.
 
 Report each finding's outcome — fixed with its commit, or skipped and why. Record skipped findings the way the developer chose for deferred ones.
 
@@ -145,11 +166,14 @@ Log progress to `<state dir>/progress.md` the way the ticket-workflow skill's "P
 
 1. **Check the branch**: `git branch --show-current` must be the fix branch in the prompt. If it isn't, write that in `summary.md` and exit.
 2. **Baseline**: capture the stack's baseline per its `quality-gates.md`, through the prefix in your prompt, and write it to `baseline.md`.
-3. **Each finding**, in number order:
+3. **Each finding**, in number order, except that duplicates come first, then shared components, then single screens, so a screen isn't fixed in a component that's about to go:
    1. Read it in `findings.md`, then check it against the real source. If it isn't real, skip it: say what you checked.
    2. If fixing it needs a decision the review didn't settle — a choice between behaviours, a change to the architecture document, a migration on data the client already has — skip it and say what needs deciding.
    3. Otherwise fix it test first, per Phase 5 of the ticket-workflow skill in auto mode: write a test that fails because of the finding, make it pass, and commit with a short, specific message. A clean-up with no behaviour change needs no new test, only the suite still passing.
+   4. **A design finding** is fixed to the design's own value, read from its node per `references/design.md`, not from the finding's text. Fix it where it's caused. A change to a style value alone needs no new test; a change to order, defaults, content or behaviour does.
+   5. **A duplicate** is fixed by moving every call site to the one that's kept, then deleting the other with its tests, once what they covered is covered elsewhere.
 4. **Quality gate**: run Phase 6 of the ticket-workflow skill in auto mode against your baseline and your diff from the epic (`git diff origin/<epic branch>...HEAD`), with up to two retries. Skip the architecture check unless a fix touched a component the architecture document describes.
-5. **Write `summary.md`**: whether the gate is clean (and if not, what still fails), then every listed finding with its outcome — fixed (commit SHA and one line on the fix) or skipped (why) — and the gate's figures against the baseline.
+5. **Recheck the design**, when a fix changed how anything looks, including merged duplicates. Once the gate is clean, capture again every row of `inventory.md` that the changed components appear on, into `<state dir>/media/after/`, and run the `design-checker` on them, per `references/design.md`. Fix what's still clearly wrong and repeat, up to two rounds. Anything left goes in `summary.md` with both values.
+6. **Write `summary.md`**: whether the gate is clean (and if not, what still fails), then every listed finding with its outcome — fixed (commit SHA and one line on the fix) or skipped (why) — the gate's figures against the baseline, and the result of the design recheck, with the images' folder.
 
 Follow the stack's style guide, as for any ticket.
