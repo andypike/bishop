@@ -33,6 +33,16 @@ Every new component, table, column, and endpoint is **introduced by** exactly on
 
 Files every ticket may edit — routes, locale files, the database schema, shared modules; the stack's `stack.md` lists them — get a convention instead of an owner: what each ticket adds there and how it's named, so their changes merge without conflict.
 
+## Shared components
+
+For a feature with designs, the **Component map** pairs each design component with the one code component that implements it. Without it, each ticket builds its own version of the same sheet or card, copies drift apart, and a fault has to be fixed in every copy.
+
+- **One design component, one code component.** Variants in the design (sizes, states) are props, not new components.
+- **Reuse or extend first.** When an existing component is close, change it to match the design, or give it an option, rather than building a second one.
+- **Separate components are right when the UI or behaviour is significantly different**, even if they look related. Forcing them together gives one component with a tangle of options. Put what they still share (a sheet's frame, say) in a smaller component both use. Record why they're separate.
+- **The first ticket that needs a shared component owns it**, and the others are blocked by it. When an existing one is wrong, one ticket corrects it, before the tickets that use it.
+- A component's values come from the design, not from a similar component in the code.
+
 ## Diagrams
 
 Diagrams are Mermaid code blocks (```` ```mermaid ````), which Linear documents render as diagrams and GitHub renders in PRs and markdown. Include only those that explain something the text doesn't:
@@ -86,6 +96,18 @@ Only when the feature spans stacks. One entry per endpoint the feature adds or c
 | Component | Layer | Responsibility | Introduced by |
 | --- | --- | --- | --- |
 | `<name>` | <layer, per the style guide> | <what it's responsible for> | ENG-1234 |
+
+## Component map
+
+Only for a feature with designs.
+
+| Design component | Node | Code component | Today | Ticket |
+| --- | --- | --- | --- | --- |
+| Bottom Sheet | <link> | `BottomSheet` | three copies with different values: replace with one | ENG-1234 |
+| Button | <link> | `Button` | matches | — |
+| Date Picker | <link> | `DateInput` | missing | ENG-1236 |
+
+- <components that look alike but stay separate> — <why>.
 
 ## Flows
 

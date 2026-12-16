@@ -8,6 +8,7 @@ The structure `feature-planning` uses for each ticket it creates and for the fea
 - **A single task.** One branch, one reviewable PR, one `ticket-workflow` run. If the acceptance criteria describe two independent things a user could do, it's probably two tickets.
 - **Thin first.** The first slice is the narrowest working path through the feature (happy path, one role, minimal fields). Later slices add variations, edge cases, and polish on top.
 - **No layer-only tickets by default.** Don't split out "add the migration" or "build the model" on their own — fold the groundwork a slice needs into that slice. The exception is genuinely standalone groundwork that is large or risky on its own (e.g. a backfill on a big table, a new external integration) — call it out as such and agree it with the user.
+- **Agrees with its design.** The words and the design say the same thing. An agent builds what the words say, so a wrong order or a missing link in the text gets built, however clear the picture is. Link exact nodes, not a page or a whole file.
 - **Self-contained.** It makes sense without reading the feature document; it links to that document for wider context, and to the architecture document for the shared design it builds against.
 - **Blocked-by only when real.** Add a dependency only when one ticket can't be built without the other already existing — not just because it's later in the working order.
 
@@ -35,10 +36,25 @@ List outstanding questions and gaps that need resolving before work on the ticke
 
 What the user (or system) can do once this ships. Plain language, specific — roles, inputs, what happens, what they see.
 
+## Design
+
+Only for a ticket that builds or changes UI, in a project with designs (see `references/design.md`).
+
+| Screen or component | State | Design node |
+| --- | --- | --- |
+| <name> | <default, empty, error, done, …> | <link to the exact node> |
+
+- **Order and defaults**: <the order of items, what's open or selected at first, and what changes either>
+- **Motion**: <what moves, when and how; or "none">
+- **Assets**: <images and icons the app doesn't have yet>
+- **Components**: <each design component, and the code component that implements it, from the architecture document>
+- **Agreed differences**: <anything deliberately unlike the design, and who agreed it; or "none">
+
 ## Acceptance criteria
 
 - [ ] Observable, checkable statements of done — one behaviour each.
 - [ ] Include the error, empty, and permission cases that belong to this slice.
+- [ ] For a ticket with a Design section: every screen and state listed there matches its design, apart from the agreed differences.
 
 ## Out of scope
 

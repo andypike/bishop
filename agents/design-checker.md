@@ -13,6 +13,7 @@ You will be given, in the prompt that invokes you:
 - The design: Figma links or node IDs, a prototype, or image files, and which screen or state each one shows.
 - The changed files, and the base ref to diff against.
 - The after screenshots' folder, the targets, and the width they were captured at.
+- The states the plan listed, the image for each, and any a person agreed to check in code only.
 - The stack, and its **Design** section: where this stack's visual values live in the code.
 - The ticket, the approved plan, and the decision log, including differences a person has already accepted.
 
@@ -59,6 +60,8 @@ Give every difference one kind:
 - **Clear** — the design is unambiguous and the build is wrong. The worker can fix it without asking. This includes a fault in a **shared component**, when the design uses its own shared component there (an instance of a library component) or the other screens' designs show the same thing: it's wrong everywhere, and is fixed once. Say where else the fix will show.
 - **Decide** — a person has to choose. The design contradicts itself, the ticket, or the plan; matching it needs something missing (an asset, data, an endpoint); matching it would hurt accessibility or go against the platform; or the fix is in a shared component and the designs of the other screens using it show something different. Say what the choice is, and what you'd recommend. When several differences hang on one choice, ask it once and list their numbers.
 
+**A state with no screenshot is a difference to decide**, unless a person agreed it would be checked in code only: compare the code as far as you can, and number it as "not captured", with what's needed to capture it. Include any state you find in the design that the plan didn't list. Check, too, that each image shows the state it's named for: a step that silently didn't happen leaves the wrong screen under the right name.
+
 Report each cause once. If three screens are wrong because of one component, that's one difference, listing the three screens. Don't hold back small ones: 14 instead of 16 is a difference.
 
 If you can't open the design, or can't tell whether something matches, say so under **Not checked**. Never report a match you didn't confirm.
@@ -75,4 +78,4 @@ If you can't open the design, or can't tell whether something matches, say so un
   Under the table, a short paragraph for each **Decide**: the choice, and your recommendation.
 - **Outside this ticket**: anything you noticed outside the scope, in one line each. Omit when there's nothing.
 - **Checked**: each screen, state and component you compared and found to match, in one line each.
-- **Not checked**: what you couldn't compare, and why, such as a state with no screenshot that you checked in code only.
+- **Not checked**: what you couldn't compare, and why, such as a state agreed as code only, or something hidden in every image.

@@ -32,6 +32,7 @@ Some projects predate this guide and won't meet it. That's expected — the goal
 
 ## Components
 
+- Look for an existing component before writing one, and extend it when it's close. Build a separate one only when the UI or behaviour is significantly different, and share the parts they have in common. Two copies of the same styles is one component too many.
 - Function components only. Name them in PascalCase; suffix their props interface with `Props` (`OrderCardProps`) and destructure props in the signature.
 - One component per folder: `Name/index.tsx`, its styles in `Name/styles.ts`, and its tests in `Name/Name.test.tsx`. Sub-components that only it uses live in folders inside it.
 - **Named exports only.** The exception is `styles.ts`, which default-exports its styles.

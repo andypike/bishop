@@ -82,11 +82,45 @@ Data: an admin, signed in, with two orders (one exported)
 
 - **Design nodes**, for a ticket with designs: each captured step names the frame it should match. A step with no design says `no design`.
 - **Step names** are short, lowercase and hyphenated. They name the images and the PR rows.
-- **Data** says what the journey needs to exist. The stack's file says where that data comes from: Rails builds it with factories in the test database; React Native uses what's already on staging.
+- **Data** says what the journey needs to exist. The stack's file says where that data comes from: Rails builds it with factories in the test database; React Native uses what's already on staging. Name the account for each step, per [States and accounts](#states-and-accounts).
 - **Width** is the width phone screens are captured at, per [Screen width](#screen-width).
 - **Targets** lists every target that isn't opted out. A target exempted for this ticket is listed with its reason (`android: exempt, endpoint not on staging yet`), so the developer agrees it with the rest of the plan. A target that isn't ready yet is listed as `not ready: <reason>`, flagged in the plan's questions: it has to be fixed before Phase 5, or exempted.
 
 The developer approves the journey at the plan gate with the rest of the plan. In auto mode, it's part of the plan-for-approval comment.
+
+## States and accounts
+
+A screen is only checked in the states someone looked at. An account with everything filled in never shows the empty state, and one with no photo never shows the photo header.
+
+**In the plan**, list every state the ticket builds or changes (for a ticket with designs, every state they show), and how each will be captured:
+
+- **data the journey can create**, such as factories in a test database;
+- **an account already in that state**, by its name in the list below;
+- **steps that create it**, undone at the end.
+
+A state none of these can produce is one of the plan's **Questions**: the developer prepares an account or data for it, or agrees it's checked in code only. Never leave it out quietly, and never treat it as an assumption.
+
+**The list of accounts.** For a stack whose data comes from a server, the repo's entry in `~/.bishop/screenshots.json` can name accounts kept for screenshots, what state each is in, and the device signed in to it:
+
+```json
+{
+  "acme/shop-app": {
+    "width": 390,
+    "accounts": {
+      "new": { "state": "signed in, onboarding not started", "ios": "<udid>" },
+      "complete": { "state": "photo, two orders, one exported", "ios": "<udid>", "android": "emulator-5580" },
+      "signed-out": { "state": "no one signed in", "ios": "<udid>" }
+    },
+    "reset": "how the developer puts them back, in a sentence"
+  }
+}
+```
+
+Never put a password, a sign-in code or a token in it, or in Linear, a PR or a repo. With no list, the plan says what state the signed-in account is in, if that's known, and asks for what it isn't.
+
+**Leave accounts as you found them.** Other tickets use them at the same time. Prefer journeys that stop before saving. When one has to save, undo it in the same journey, and check that it was undone. What can't be undone (finishing onboarding, say) needs the developer's agreement in the plan. If an account is left changed, say so in the PR and the final comment: what changed, and how to put it back.
+
+**Every planned state must have its image.** After each run, compare the images with the plan's list, and look at each one: it shows the state it's named for. A missing or wrong one is a failed capture (see [When a capture fails](#when-a-capture-fails)), even when the run itself reported no error. Don't make a captured step conditional ("if this is visible, capture it"): a state that isn't there is then skipped without anyone knowing. Conditions are for clearing things out of the way, such as a system prompt.
 
 ## When they're taken
 
@@ -112,7 +146,7 @@ Every target is on unless the developer opts out. Opt-outs are recorded in `~/.b
 { "acme/shop-web": { "browser": "off" } }
 ```
 
-A missing file, or a repo or target missing from it, means on. The file is per developer, because whether a target works depends on their machine. It also holds the repo's `width` (see [Screen width](#screen-width)).
+A missing file, or a repo or target missing from it, means on. The file is per developer, because whether a target works depends on their machine. It also holds the repo's `width` (see [Screen width](#screen-width)) and `accounts` (see [States and accounts](#states-and-accounts)).
 
 **Readiness.** Each target has a readiness check in the stack's `environment.md`.
 

@@ -3,8 +3,8 @@
 # development build on the screenshot devices: installs the packages in the
 # ticket's checkout and commits them, then, if the app's native fingerprint
 # changed, builds both platforms on EAS in parallel and installs each build on
-# its screenshot devices (every `Screenshots` or `Screenshots <width>`
-# simulator, emulator-5580), under the same device lock as rn-capture. Prints a
+# its screenshot devices (every simulator named `Screenshots`, `Screenshots
+# <width>` or `Screenshots <width> <account>`, and emulator-5580), under the same device lock as rn-capture. Prints a
 # comment to paste into the ticket.
 #
 # <ticket> is an auto mode ticket ID (PL-32): the worktree is found under
@@ -300,12 +300,12 @@ lock() {
 unlock() { rm -rf "$lock_dir"; lock_dir=""; }
 
 # The UDID of every simulator kept for screenshots, one per line: there can be
-# one per screen width.
+# one per screen width and per account.
 screenshot_simulators() {
   xcrun simctl list devices -j | node -e '
     let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
       const d = Object.values(JSON.parse(s).devices).flat()
-        .filter(d => /^Screenshots( \d+)?$/.test(d.name) && d.isAvailable)
+        .filter(d => /^Screenshots( \d+( [\w-]+)?)?$/.test(d.name) && d.isAvailable)
       if (d.length) console.log(d.map(d => d.udid).join("\n"))
     })'
 }
