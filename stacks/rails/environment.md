@@ -219,6 +219,7 @@ When the container exists but has stopped, starting it again (`docker start shop
 
    - **Give the type explicitly** (`type: :system` or `type: :feature`). A spec outside `spec/` doesn't get its type from its folder, so without one, `page` is undefined.
    - **Set the size through the viewport, not the window.** `viewport` uses the browser's own device emulation, so a view is exactly its width. Window resizing (`resize_to`, `driver.resize`) can't go below Chrome's minimum window width (about 500), and `full: true` resizes the window, undoing the emulation. `capture` makes the viewport as tall as the page, so the image shows all of it, then puts the height back.
+   - **Use the widths in the plan.** The example has the defaults; the plan's **Width** line gives the mobile one, or the designs' own width for a view.
    - **One example per view**, each setting its viewport first: the size carries over to the next example in the same browser session.
    - `driven_by` in the spec overrides any project-wide `driven_by :rack_test` hook.
    - Use the project's factories (or fixtures) and sign-in helpers, the way its own browser specs do.

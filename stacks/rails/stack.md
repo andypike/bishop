@@ -31,7 +31,9 @@ Per [`references/screenshots.md`](../../references/screenshots.md); setup and ca
 - **UI paths**: `app/views`, `app/components`, `app/helpers`, `app/presenters`, `app/assets/stylesheets`, `app/assets/tailwind`, `app/javascript`, `config/locales`.
 - **Targets**: `browser`, a headless Chromium, which captures two views:
   - `desktop` at 1440×900;
-  - `mobile` at 390×844.
+  - `mobile` at 390×844, or at the repo's `width`.
+
+  When the ticket's designs are another width, the matching view uses theirs, per "Screen width" in `references/screenshots.md`.
 
   Each view captures the full page height.
 - **When not to capture**: nothing beyond the generic rules. A journey's data comes from factories (or fixtures) in the test database, so a screen needs nothing on any server.

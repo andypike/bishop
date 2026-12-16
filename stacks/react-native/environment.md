@@ -44,7 +44,7 @@ How the `ios` and `android` targets capture a journey, per [`references/screensh
 `rn-capture`, in this plugin's `bin/`, does the running. It's on the Bash tool's `PATH` while the plugin is enabled, so run it by name; workers' settings allow it, outside the sandbox, only by that name. For one journey on one device, it:
 
 1. takes the device's lock, so captures on it never overlap (it waits up to 15 minutes for another one);
-2. checks the device is booted, with a development build of the app on it. A device that exists but is shut down, it boots headless first: the `Screenshots` simulator by its UDID, or the `Screenshots` AVD on the serial's port (`emulator-5580` → port 5580). It waits up to 3 minutes for that;
+2. checks the device is booted, with a development build of the app on it. A device that exists but is shut down, it boots headless first: the screenshot simulator by its UDID, or the `Screenshots` AVD on the serial's port (`emulator-5580` → port 5580). It waits up to 3 minutes for that;
 3. starts Metro from the checkout, on the port it's given (on Android, forwarded to the emulator with `adb reverse`);
 4. fixes the status bar at 9:41 with a full battery, and checks the device's screen is updating: it changes the clock and checks the screenshot changes with it. A busy machine can be slow to redraw, so it tries four times, waiting longer each time, before it fails;
 5. opens the development build on that Metro, and waits until the screen stops changing;
@@ -66,12 +66,30 @@ brew install mobile-dev-inc/tap/maestro
 maestro --version
 ```
 
-**2. `ios`: a simulator for screenshots**, named `Screenshots`, kept apart from the one the developer works in. A capture reopens the app on its own Metro and leaves it disconnected when it stops, which would interrupt the developer's own session. Any current iPhone will do: `xcrun simctl list devicetypes` lists them.
+**2. `ios`: a simulator for screenshots**, named `Screenshots <width>`, kept apart from the one the developer works in. A capture reopens the app on its own Metro and leaves it disconnected when it stops, which would interrupt the developer's own session. Pick a device with the repo's screen width, 390 by default (see "Screen width" in [`references/screenshots.md`](../../references/screenshots.md)):
+
+| Width | Devices |
+| --- | --- |
+| 375 | iPhone 11 Pro, iPhone SE (3rd generation) (a shorter screen) |
+| 390 | iPhone 16e, iPhone 14 |
+| 393 | iPhone 16, iPhone 15 |
+| 402 | iPhone 17, iPhone 17 Pro, iPhone 16 Pro |
+| 420 | iPhone Air |
+| 430 | iPhone 16 Plus |
+| 440 | iPhone 17 Pro Max |
 
 ```bash
-xcrun simctl create Screenshots "iPhone 17 Pro"   # prints the new simulator's UDID
+xcrun simctl create "Screenshots 390" "iPhone 16e"   # prints the new simulator's UDID
 xcrun simctl boot <udid>
 ```
+
+`xcrun simctl list devicetypes` lists what's installed. For a device that isn't in the table, divide `mainScreenWidth` by `mainScreenScale`:
+
+```bash
+plutil -p "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 16e.simdevicetype/Contents/Resources/profile.plist" | grep mainScreen
+```
+
+Set up one simulator for each width the developer's projects use; they can all stay installed. One named just `Screenshots`, from before widths were named, still works: its width is its device's.
 
 Run it **headless**: booted with `simctl`, without the Simulator app. A Simulator window that's open but hidden behind other windows can stop drawing, and its screenshots then show an old frame; `rn-capture` checks for this and fails. If the Simulator app has to be open, keep the window visible. Quitting the Simulator app shuts down its simulators; the next capture boots this one again, headless.
 
@@ -83,7 +101,7 @@ xcrun simctl install <udid> "$(xcrun simctl get_app_container <other udid> com.e
 
 Sign in to staging, which needs the simulator on screen once: `open -a Simulator --args -CurrentDeviceUDID <udid>`. Start Metro from the checkout the usual way, open the app, sign in, then stop Metro, quit the Simulator app, and boot the simulator headless again. The sign-in stays in the app's data.
 
-**3. `android`: an emulator for screenshots**, an AVD named `Screenshots`, kept apart from the developer's for the same reason. Any current phone and system image will do: `avdmanager list device` and `sdkmanager --list_installed` show what's there.
+**3. `android`: an emulator for screenshots**, an AVD named `Screenshots`, kept apart from the developer's for the same reason. The screen width setting doesn't apply to it: sizes are compared with the design on iOS. Any current phone and system image will do: `avdmanager list device` and `sdkmanager --list_installed` show what's there.
 
 ```bash
 avdmanager create avd -n Screenshots -d pixel_8 -k "system-images;android-36;google_apis_playstore;arm64-v8a"
@@ -96,7 +114,7 @@ Install a **development build**: one built with `developmentClient: true`, usual
 
 Sign in to staging, which needs the emulator on screen once: stop the headless one (`adb -s emulator-5580 emu kill`), start it with a window (`emulator -avd Screenshots -port 5580`), start Metro the usual way, open the app, sign in, then close it and start it headless again.
 
-After a new build, install it on both devices: a capture can't run native changes. For a ticket that adds native packages, `rn-native-deps` does the build and both installs (see "Native dependencies" below).
+After a new build, install it on every screenshot device: a capture can't run native changes. For a ticket that adds native packages, `rn-native-deps` does the builds and the installs (see "Native dependencies" below).
 
 **4. A switch in the app's entry file** (usually `App.tsx`), off unless a capture turns it on. It hides the development build's warning toasts and its floating tools button, which would otherwise appear in screenshots:
 
@@ -133,7 +151,7 @@ The app's IDs are in `npx expo config --type public --json`: `ios.bundleIdentifi
 
 **`ios`** is ready when:
 
-1. A simulator named `Screenshots` exists and is booted. `xcrun simctl list devices` shows it as `Screenshots (<udid>) (Booted)`.
+1. A simulator for screenshots exists and is booted. `xcrun simctl list devices` shows it as `Screenshots <width> (<udid>) (Booted)`, or just `Screenshots`. Prefer the one with the repo's screen width, and use the closest ready one when there isn't one.
 2. The development build is installed on it: `xcrun simctl get_app_container <udid> com.example.shop` prints a path.
 
 **`android`** is ready when:
@@ -191,7 +209,7 @@ Whether the app is signed in to staging can't be checked in advance. A journey t
 
    - **`<checkout>`**: the repo checkout at the code to capture. Metro serves whatever is checked out there, and reads its `.env`, so the app talks to staging.
    - **`<port>`**: in interactive mode, 8090, or the next free port, since the developer's own Metro usually has 8081. A worker uses the port in its prompt.
-   - **`<device>`**: the `Screenshots` simulator's UDID for `ios`, or `emulator-5580` for `android`. A UDID means iOS; anything else is an adb serial.
+   - **`<device>`**: the screenshot simulator's UDID for `ios`, or `emulator-5580` for `android`. A UDID means iOS; anything else is an adb serial.
    - **`<env file>`**, only when the checkout has no `.env` of its own (a worker's worktree): `rn-capture` copies it in as `.env` for Metro, and deletes it when the capture ends.
    - **`<media>/before`** or **`<media>/after`**: the images land there with their flow names (`01-orders-ios.png`, `01-orders-android.png`), next to `rn-capture`'s logs (`metro.log`, `maestro.log`, and Maestro's own output under `maestro/`, one folder per run). Each run first deletes the images for its own view, so a capture repeated into the same folder leaves only that run's images for that view; the other view's are kept. Only the images are linked from the PR.
 
@@ -225,7 +243,7 @@ rn-native-deps ~/code/acme/shop-app expo-clipboard              # interactive: a
 3. **Installs and commits:** `npx expo install <packages>`, which picks the versions the SDK expects, shows the diff, and commits it all as `<TICKET-ID>: Add <packages>`. It doesn't push: the worker pushes with its own commits.
 4. **Stops there when nothing native changed.** It compares the project's native fingerprint (`@expo/fingerprint`, which `expo` ships) before and after the install. A JavaScript-only package leaves it unchanged, and the builds on the devices still work.
 5. **Builds both platforms on EAS** with those profiles, in parallel, and waits: usually 10–25 minutes. EAS builds, not local ones, because they're all signed with the same key, so installing one over another keeps the app's data and its staging sign-in.
-6. **Installs each build on its screenshot device**, holding the device's lock (the same one `rn-capture` takes), so it never swaps the app mid-capture. It boots the `Screenshots` simulator, or starts the `Screenshots` emulator headless, if it isn't running. If the Android install fails on the signature, because the app there came from a local build, it uninstalls the app and installs again, then prints how to sign in to staging once more.
+6. **Installs each build on its screenshot device**, holding the device's lock (the same one `rn-capture` takes), so it never swaps the app mid-capture. Every simulator named `Screenshots` or `Screenshots <width>` gets the iOS build, so none is left on an old one. It boots each simulator, or starts the `Screenshots` emulator headless, if it isn't running. If the Android install fails on the signature, because the app there came from a local build, it uninstalls the app and installs again, then prints how to sign in to staging once more.
 7. **Checks each device** with the readiness check above, then prints a comment to paste into the ticket.
 
 If one platform's build fails, it still installs the other, says which failed, and exits 1. Run it again for that platform with no packages: `rn-native-deps --platform ios ENG-123` builds and installs without installing anything. The same form rebuilds after any other native change, such as the Expo config or its plugins. Its logs and downloads are in `<ticket state dir>/native-deps/` in auto mode, and in `$TMPDIR/<TICKET-ID>/native-deps/` otherwise.
@@ -249,7 +267,7 @@ Several workers run at once, each in its own git worktree. Nothing is shared at 
 3. **Commands** — the test, lint, typecheck and format commands, per "Detect the setup", and the paths each covers.
 4. **Job count** — the number of CPU cores (`sysctl -n hw.ncpu` on macOS, `nproc` on Linux) divided by the maximum active workers, capped at 8, no less than 2. Used for both `--maxWorkers` and Stryker's `--concurrency`.
 5. **Gitignored files** — list them in the main checkout with `git ls-files --others --ignored --exclude-standard`, skipping `node_modules`, build output (`ios/`, `android/`, `.expo/`, `dist/`, `build/`), caches and editor folders. Leave out `.env` files too: tests mustn't depend on them (see Gotchas). Copy whatever configuration is left — often nothing.
-6. **Screenshots** — only when the `ios` or `android` target is ready and isn't opted out (see "Screenshots" above). Record each ready target's device (the `Screenshots` simulator's UDID, `emulator-5580`), and the env file Metro needs to reach staging: usually the main checkout's `.env`. Workers pass it to `rn-capture` rather than having it copied into their worktrees.
+6. **Screenshots** — only when the `ios` or `android` target is ready and isn't opted out (see "Screenshots" above). Record each ready target's device (the screenshot simulator's UDID and its width, `emulator-5580`), and the env file Metro needs to reach staging: usually the main checkout's `.env`. Workers pass it to `rn-capture` rather than having it copied into their worktrees.
 
 ### Preflight checks
 
@@ -303,7 +321,7 @@ When mutation testing is off for the ticket (see "Mutation testing" in the orche
 When a screenshot target is ready, add:
 
 ```markdown
-Screenshots: <ios, on simulator <udid>><, ><android, on emulator-5580>, per "Screenshots" in the stack's environment.md. Write the journey to <state dir>/journey.yaml and capture it on each device, one after the other, with:
+Screenshots: <ios, on simulator <udid>, <width> wide><, ><android, on emulator-5580>, per "Screenshots" in the stack's environment.md. Write the journey to <state dir>/journey.yaml and capture it on each device, one after the other, with:
 
 rn-capture <worktree> <port> <device> <state dir>/journey.yaml <state dir>/media/<before|after> <env file>
 
@@ -315,7 +333,7 @@ For each target that isn't ready, add `Screenshots: <target> not ready: <reason 
 ### Using it (worker)
 
 - Run each command from the worktree root, with the flags in your prompt.
-- If a ticket's approved plan includes a dependency change, park with `agent:needs-input` before making it, once the before screenshots are taken. The developer adds the packages on the branch and swaps to `agent:answered`. In the parking comment, give the exact command that does it, with the packages the plan names: `rn-native-deps <TICKET-ID> <package>...` (see "Native dependencies" above). It commits them and, when they're native, puts a new development build on both screenshot devices, so the after capture can run. After resuming, check the commit is on the branch before going on.
+- If a ticket's approved plan includes a dependency change, park with `agent:needs-input` before making it, once the before screenshots are taken. The developer adds the packages on the branch and swaps to `agent:answered`. In the parking comment, give the exact command that does it, with the packages the plan names: `rn-native-deps <TICKET-ID> <package>...` (see "Native dependencies" above). It commits them and, when they're native, puts a new development build on the screenshot devices, so the after capture can run. After resuming, check the commit is on the branch before going on.
 - Leave `ios/` and `android/` alone: they're generated, and gitignored.
 
 ### Cleaning up (orchestrator)

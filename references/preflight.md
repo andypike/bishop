@@ -55,7 +55,7 @@ For each entry in the `Stacks:` line — each repo, with its stack — run the "
 
 - **Quality tools** — a missing tool is ❌, with two ways forward: add it, or **skip that tool for this project**. A test framework can't be skipped. Record skipped tools in the project state; the orchestrator tells every worker, and workers report them as skipped in the baseline and the PR rather than silently leaving them out. Auto mode can't ask for permission to add a dependency mid-ticket, which is why this is settled up front.
 - **One worker** — a stack check that says the project runs with one worker caps the project's maximum active workers at 1.
-- **Screenshots** — for a stack with a Screenshots section, read `~/.bishop/screenshots.json` (see "Opting out" in `references/screenshots.md`), then run the readiness check for each target that isn't opted out for the stack's repo. A target that isn't ready is ⚠️, never ❌: "set it up, or opt out". List the opted-out targets as ✅ opted out.
+- **Screenshots** — for a stack with a Screenshots section, read `~/.bishop/screenshots.json` (see "Opting out" in `references/screenshots.md`), then run the readiness check for each target that isn't opted out for the stack's repo. A target that isn't ready is ⚠️, never ❌: "set it up, or opt out". List the opted-out targets as ✅ opted out. Read the repo's screen width from the same file (390 when there's none), and ⚠️ when no ready device has it, naming the closest one that will be used and the setup steps for a matching one, per "Screen width" in `references/screenshots.md`. A width is never ❌, and never makes a target not ready.
 
 ## Headless agent
 
@@ -71,6 +71,7 @@ On success, save the results to `~/.bishop/projects/<project-slug>/project.md`:
   - what "Project state" in the stack's `environment.md` lists;
   - quality tools skipped for this project;
   - each screenshot target: ready, not ready (and why), or opted out
+  - the screen width for screenshots, and whether it's the default or set for the repo
 - whether `gh` has `--attach`
 - the maximum active workers: the orchestrator's setting (default 2), or 1 if a stack check said so
 - that the GitHub automation was confirmed, and when
