@@ -86,7 +86,9 @@ device_ready() {
 # ready. Quitting the Simulator app shuts its simulators down, and closing an
 # emulator's window stops it, so a device kept for screenshots is often found
 # this way. An Android serial must be emulator-<port>, which gives the port to
-# start $avd on.
+# start $avd on. It gets fixed DNS servers, as a
+# long-running emulator can otherwise stop resolving hostnames, which leaves
+# the app unable to reach its API.
 boot_device() {
   local waited=0
   if [ "$platform" = ios ]; then
@@ -96,7 +98,7 @@ boot_device() {
     [[ "$device" =~ ^emulator-([0-9]+)$ ]] || { log "$device isn't an emulator-<port> serial, so it can't be started"; return 1; }
     command -v emulator >/dev/null 2>&1 || PATH="$PATH:${ANDROID_HOME:-$HOME/Library/Android/sdk}/emulator"
     emulator -list-avds 2>/dev/null | grep -qx "$avd" || { log "there's no AVD named $avd"; return 1; }
-    nohup emulator -avd "$avd" -port "${BASH_REMATCH[1]}" -no-window -no-audio -no-boot-anim >/dev/null 2>&1 &
+    nohup emulator -avd "$avd" -port "${BASH_REMATCH[1]}" -no-window -no-audio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 >/dev/null 2>&1 &
   fi
   until device_ready; do
     if [ "$waited" -ge "$boot_wait" ]; then
