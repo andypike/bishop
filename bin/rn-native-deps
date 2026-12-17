@@ -374,7 +374,7 @@ install_android() {
     fi
     if [ "$(adb -s "$android_serial" get-state 2>/dev/null)" != device ]; then
       say "Starting the Screenshots emulator, headless"
-      nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim > /dev/null 2>&1 &
+      nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 > /dev/null 2>&1 &
       disown
     fi
     until android_booted; do
@@ -432,11 +432,11 @@ if [ -n "$signed_out" ]; then
   say ""
   say "The Android app was reinstalled, so it's signed out of staging. To sign in again:"
   say "  1. adb -s $android_serial emu kill"
-  say "  2. emulator -avd Screenshots -port 5580 &"
+  say "  2. emulator -avd Screenshots -port 5580 -dns-server 8.8.8.8,1.1.1.1 &"
   say "  3. adb -s $android_serial reverse tcp:8081 tcp:8081"
   say "  4. (cd $worktree && npx expo start --dev-client), then open the app on the emulator and sign in"
   say "  5. Stop Metro, close the emulator, and start it headless again:"
-  say "     nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim > /dev/null 2>&1 &"
+  say "     nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 > /dev/null 2>&1 &"
 fi
 
 say ""

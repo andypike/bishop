@@ -107,14 +107,16 @@ Sign in to staging, which needs the simulator on screen once: `open -a Simulator
 
 ```bash
 avdmanager create avd -n Screenshots -d pixel_8 -k "system-images;android-36;google_apis_playstore;arm64-v8a"
-nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim > /dev/null 2>&1 &
+nohup emulator -avd Screenshots -port 5580 -no-window -no-audio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 > /dev/null 2>&1 &
 ```
 
 `avdmanager` is in `$ANDROID_HOME/cmdline-tools/latest/bin`, and `emulator` in `$ANDROID_HOME/emulator`. The fixed `-port 5580` gives it a fixed adb serial, `emulator-5580`, which is how `rn-capture` and the readiness check find it. It runs headless here too; it can also run in a window.
 
+Always start it with `-dns-server`. Without it, an emulator left running for days can stop finding any hostname while still reaching IP addresses: the app then stays on its loading spinner. To check, run `adb -s emulator-5580 shell ping -c 1 <the API's hostname>`; `unknown host` means it needs restarting. The public servers can't find a hostname that exists only on a private network or VPN, so use that network's own DNS server for those.
+
 Install a **development build**: one built with `developmentClient: true`, usually the `development` profile in `eas.json`. A build from any other profile, even one with internal distribution, is a release build that runs only its own bundle, and `rn-capture` refuses it. Install the APK with Expo Orbit or `adb -s emulator-5580 install <apk>`. If a release build of the app is already there, `adb install` fails on the signature: `adb -s emulator-5580 uninstall com.example.shop` first.
 
-Sign in to staging, which needs the emulator on screen once: stop the headless one (`adb -s emulator-5580 emu kill`), start it with a window (`emulator -avd Screenshots -port 5580`), start Metro the usual way, open the app, sign in, then close it and start it headless again.
+Sign in to staging, which needs the emulator on screen once: stop the headless one (`adb -s emulator-5580 emu kill`), start it with a window (`emulator -avd Screenshots -port 5580 -dns-server 8.8.8.8,1.1.1.1`), start Metro the usual way, open the app, sign in, then close it and start it headless again.
 
 After a new build, install it on every screenshot device: a capture can't run native changes. For a ticket that adds native packages, `rn-native-deps` does the builds and the installs (see "Native dependencies" below).
 
